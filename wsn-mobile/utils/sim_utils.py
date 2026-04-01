@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 def load_simulation_json(path_or_dict):
-    """Aceita um caminho de arquivo .json OU um dict já carregado e retorna o bloco 'simulationModel'."""
+    """Aceita um caminho de arquivo .json OU um dict já carregado e retorna o bloco 'problem'."""
     if isinstance(path_or_dict, str):
         with open(path_or_dict, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -12,7 +12,7 @@ def load_simulation_json(path_or_dict):
         data = path_or_dict
     else:
         raise TypeError("path_or_dict deve ser str (caminho) ou dict (JSON carregado).")
-    return data["simulationModel"]
+    return data["problem"]
 
 def _safe_eval_expr(expr: str, t: float) -> float:
     """
@@ -156,37 +156,15 @@ def make_mobile_trajectory_fn(function_path, is_closed: bool, is_roundtrip: bool
 
 def add_random_fixed_motes(sim_model: dict, n_new: int = 20, seed: int = 42) -> dict:
     """
-    Adiciona n_new motes fixos aleatórios dentro de simulationModel['region'].
-    Mantém 'root' e continua a numeração 'nodeX' a partir do maior X existente.
-    Opera diretamente sobre o dict 'simulationModel' (retorna o mesmo objeto mutado).
+    Adiciona n_new candidatos aleatórios dentro de sim_model['region'].
+    Opera diretamente sobre o dict 'problem' (retorna o mesmo objeto mutado).
     """
     xmin, ymin, xmax, ymax = map(float, sim_model["region"])
-    fixed = sim_model["simulationElements"]["fixedMotes"]
-
-    # nomes existentes e maior índice nodeNN
-    import re
-    names = {fm["name"] for fm in fixed}
-    pat = re.compile(r"^node(\d+)$", re.IGNORECASE)
-    max_idx = 0
-    for nm in names:
-        m = pat.match(nm)
-        if m:
-            max_idx = max(max_idx, int(m.group(1)))
+    candidates = sim_model["candidates"]
 
     rng = np.random.default_rng(seed)
     for _ in range(n_new):
         x = rng.uniform(xmin, xmax)
         y = rng.uniform(ymin, ymax)
-        max_idx += 1
-        new_name = f"node{max_idx}"
-        while new_name in names:
-            max_idx += 1
-            new_name = f"node{max_idx}"
-        new_fixed = {
-            "position": [float(x), float(y)],
-            "name": new_name,
-            "sourceCode": "node.c"
-        }
-        fixed.append(new_fixed)
-        names.add(new_name)
+        candidates.append([float(x), float(y)])
     return sim_model

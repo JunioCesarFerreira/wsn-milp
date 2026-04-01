@@ -22,6 +22,7 @@ except Exception as e:
 SIM_JSON_PATH = "./input.json"   # ajuste conforme necessário
 RESULTS_PATH = Path("./output")
 ADD_RANDOM = False                # True para injetar candidatos aleatórios
+DURATION = 60                     # duração da simulação em unidades de tempo
 
 # Inicializações de parâmetros adicionais
 # 1) Carrega JSON base
@@ -32,17 +33,14 @@ if ADD_RANDOM:
     sim = add_random_fixed_motes(sim, n_new=50, seed=71)
 
 # Dados de entrada advindos do arquivo JSON
-duration = int(sim.get("duration", 60))
-mobile_ts = [int(m.get("timeStep", 1)) for m in sim["simulationElements"]["mobileMotes"]]
+mobile_list = sim["mobile_nodes"]
+mobile_ts = [int(m.get("time_step", 1)) for m in mobile_list]
 dt = max(1, min(mobile_ts) if mobile_ts else 1)
-T = max(1, duration // dt)
+T = max(1, DURATION // dt)
 
-R_comm   = float(sim.get("radiusOfReach", 50.0))
-R_interf = float(sim.get("radiusOfInter", 60.0))
+R_comm   = float(sim.get("radius_of_reach", 50.0))
+R_interf = float(sim.get("radius_of_inter", 60.0))
 region   = sim.get("region", [-200, -200, 200, 200])
-
-fixed_list  = sim["simulationElements"]["fixedMotes"]
-mobile_list = sim["simulationElements"]["mobileMotes"]
 
 # ------------------------------
 # Parâmetros do modelo (modelo mobile)
@@ -53,39 +51,25 @@ w_install  = 1000.0**2 # peso w da função objetivo para instalação de motes
 B          = 1.0       # Demanda máxima por mote, a priori constante no tempo
 
 # Dicionário de motes
-sink_name = None  # nome do sink
-for fm in fixed_list:
-    if fm.get("name", "").lower() == "root":
-        sink_name = fm["name"]
-        break
-if sink_name is None and fixed_list:
-    sink_name = fixed_list[0]["name"]
+sink = ("sink", "root")
+p_sink = np.array(sim["sink"], dtype=float)
 
-sink = ("sink", sink_name)
-p_sink = None
-J = []           # fixos candidatos (exclui sink)
+J = []           # fixos candidatos
 p_cand = {}      # ("j", name) -> np.array([x,y])
 
-for fm in fixed_list:
-    name = str(fm["name"])
-    pos = np.array(fm["position"], dtype=float)
-    if name == sink_name:
-        p_sink = pos
-    else:
-        J.append(("j", name))
-        p_cand[("j", name)] = pos
-
-if p_sink is None:
-    raise ValueError("Não foi possível determinar a posição do sink.")
+for idx, pos in enumerate(sim["candidates"]):
+    node = ("j", f"node{idx + 1}")
+    J.append(node)
+    p_cand[node] = np.array(pos, dtype=float)
 
 # Móveis e trajetórias discretas
 mob_names = [m["name"] for m in mobile_list]
 r_mobile_by_name = {}
 for m in mobile_list:
     name      = m["name"]
-    fpath     = m["functionPath"]
-    is_closed = bool(m.get("isClosed", False))
-    is_round  = bool(m.get("isRoundTrip", False))
+    fpath     = m["path_segments"]
+    is_closed = bool(m.get("is_closed", False))
+    is_round  = bool(m.get("is_round_trip", False))
     speed     = float(m.get("speed", 1.0))
     r_fn      = make_mobile_trajectory_fn(fpath, is_closed, is_round, T, speed)
     r_mobile_by_name[name] = r_fn
@@ -287,27 +271,14 @@ x_val = {(i, j, t): xvar[(i, j, t)].X
 z_val = {(i, j, t): z[(i, j, t)].X
          for t in range(1, T + 1) for (i, j) in E_t[t]}
 
-fixed_motes_out = []
-fixed_motes_out.append({
-    "position": [float(p_sink[0]), float(p_sink[1])],
-    "name": "root",
-    "sourceCode": "node.c"
-})
-count = 1
-for j_node in installed:
-    pos = p_cand[j_node]
-    fixed_motes_out.append({
-        "position": [float(pos[0]), float(pos[1])],
-        "name": f"node{count}",
-        "sourceCode": "node.c"
-    })
-    count += 1
-
-sim["simulationElements"]["fixedMotes"] = fixed_motes_out
+output_problem = dict(sim)
+output_problem["candidates"] = [
+    [float(p_cand[j_node][0]), float(p_cand[j_node][1])] for j_node in installed
+]
 
 RESULTS_PATH.mkdir(parents=True, exist_ok=True)
 with open(RESULTS_PATH / "output.json", "w", encoding="utf-8") as f:
-    json.dump(sim, f, ensure_ascii=False, indent=4)
+    json.dump({"problem": output_problem}, f, ensure_ascii=False, indent=4)
 
 plot_solution(
     F=J, installed=installed, q_fixed=p_cand, q_sink=p_sink,

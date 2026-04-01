@@ -1,124 +1,105 @@
 {
-    "name": "single-experiment-sim-lab",
-    "duration": 60,
-    "radiusOfReach": 50,
-    "radiusOfInter": 90,
-    "region": [
-        -200,
-        -100,
-        200,
-        100
-    ],
-    "simulationElements": {
-        "fixedMotes": [
-            {
-                "position": [
-                    0.0,
-                    0.0
-                ],
-                "name": "root",
-                "sourceCode": "node.c"
-            },
-            {
-                "position": [
-                    -29.0,
-                    32.0
-                ],
-                "name": "node1",
-                "sourceCode": "node.c"
-            },
-            {
-                "position": [
-                    -71.0,
-                    13.0
-                ],
-                "name": "node2",
-                "sourceCode": "node.c"
-            },
-            {
-                "position": [
-                    -102.0,
-                    -21.0
-                ],
-                "name": "node3",
-                "sourceCode": "node.c"
-            },
-            {
-                "position": [
-                    -91.0,
-                    -59.0
-                ],
-                "name": "node4",
-                "sourceCode": "node.c"
-            },
-            {
-                "position": [
-                    -73.0,
-                    42.0
-                ],
-                "name": "node5",
-                "sourceCode": "node.c"
-            },
-            {
-                "position": [
-                    -11.0,
-                    -45.5
-                ],
-                "name": "node6",
-                "sourceCode": "node.c"
-            },
-            {
-                "position": [
-                    27.0,
-                    39.0
-                ],
-                "name": "node7",
-                "sourceCode": "node.c"
-            },
-            {
-                "position": [
-                    74.0,
-                    29.0
-                ],
-                "name": "node8",
-                "sourceCode": "node.c"
-            },
-            {
-                "position": [
-                    114.0,
-                    -33.0
-                ],
-                "name": "node9",
-                "sourceCode": "node.c"
-            },
-            {
-                "position": [
-                    87.0,
-                    44.0
-                ],
-                "name": "node10",
-                "sourceCode": "node.c"
-            },
-            {
-                "position": [
-                    38.684210526315795,
-                    -23.68421052631579
-                ],
-                "name": "node11",
-                "sourceCode": "node.c"
-            },
-            {
-                "position": [
-                    67.10526315789474,
-                    -42.89473684210527
-                ],
-                "name": "node12",
-                "sourceCode": "node.c"
-            }
+    "problem": {
+        "name": "problem2",
+        "radius_of_reach": 50,
+        "radius_of_inter": 100,
+        "region": [
+            -150,
+            -130.19127400042476,
+            150,
+            150
         ],
-        "mobileMotes": [
+        "sink": [
+            0,
+            0
+        ],
+        "candidates": [
+            [
+                -29.0,
+                32.0
+            ],
+            [
+                -91.0,
+                -59.0
+            ],
+            [
+                -11.0,
+                -45.5
+            ],
+            [
+                27.0,
+                39.0
+            ],
+            [
+                102.0,
+                -12.0
+            ],
+            [
+                -74.47885710671174,
+                32.41437154400245
+            ],
+            [
+                -49.03573903173938,
+                -69.70902258243518
+            ],
+            [
+                -108.42105263157896,
+                9.736842105263158
+            ],
+            [
+                38.684210526315795,
+                -23.68421052631579
+            ],
+            [
+                88.15789473684211,
+                -54.73684210526316
+            ],
+            [
+                -88.6842105263158,
+                71.31578947368422
+            ],
+            [
+                81.31578947368422,
+                71.05263157894737
+            ],
+            [
+                67.10526315789474,
+                -42.89473684210527
+            ],
+            [
+                -113.0,
+                110.0
+            ],
+            [
+                35.0,
+                86.0
+            ],
+            [
+                -6.0,
+                89.0
+            ],
+            [
+                107.0,
+                106.0
+            ],
+            [
+                -95.0,
+                -98.0
+            ],
+            [
+                118.0,
+                -67.0
+            ]
+        ],
+        "mobile_nodes": [
             {
-                "functionPath": [
+                "name": "node13",
+                "source_code": "node.c",
+                "speed": 5,
+                "time_step": 1,
+                "is_closed": true,
+                "is_round_trip": false,
+                "path_segments": [
                     [
                         "70",
                         "44 + 31 * t"
@@ -135,30 +116,30 @@
                         "-70 + 140 * t",
                         "44"
                     ]
-                ],
-                "isClosed": true,
-                "isRoundTrip": false,
-                "speed": 5,
-                "timeStep": 1,
-                "name": "node13",
-                "sourceCode": "node.c"
+                ]
             },
             {
-                "functionPath": [
+                "name": "node14",
+                "source_code": "node.c",
+                "speed": 5,
+                "time_step": 1,
+                "is_closed": true,
+                "is_round_trip": false,
+                "path_segments": [
                     [
                         "117 + 24 * np.cos(2 * np.pi * t)",
                         "-28 + 52 * np.sin(2 * np.pi * t)"
                     ]
-                ],
-                "isClosed": true,
-                "isRoundTrip": false,
-                "speed": 5,
-                "timeStep": 1,
-                "name": "node14",
-                "sourceCode": "node.c"
+                ]
             },
             {
-                "functionPath": [
+                "name": "node15",
+                "source_code": "node.c",
+                "speed": 5,
+                "time_step": 1,
+                "is_closed": false,
+                "is_round_trip": true,
+                "path_segments": [
                     [
                         "-114*(1-t)-64*t",
                         "61*(1-t)+20*t"
@@ -171,16 +152,16 @@
                         "-64+136*t",
                         "-62"
                     ]
-                ],
-                "isClosed": false,
-                "isRoundTrip": true,
-                "speed": 5,
-                "timeStep": 1,
-                "name": "node15",
-                "sourceCode": "node.c"
+                ]
             },
             {
-                "functionPath": [
+                "name": "node16",
+                "source_code": "node.c",
+                "speed": 5,
+                "time_step": 1,
+                "is_closed": true,
+                "is_round_trip": false,
+                "path_segments": [
                     [
                         "-134+50*t",
                         "16"
@@ -197,16 +178,16 @@
                         "-134",
                         "-82+98*t"
                     ]
-                ],
-                "isClosed": true,
-                "isRoundTrip": false,
-                "speed": 5,
-                "timeStep": 1,
-                "name": "node16",
-                "sourceCode": "node.c"
+                ]
             },
             {
-                "functionPath": [
+                "name": "node17",
+                "source_code": "node.c",
+                "speed": 5,
+                "time_step": 1,
+                "is_closed": false,
+                "is_round_trip": true,
+                "path_segments": [
                     [
                         "114*(1-t)+56*t",
                         "80*(1-t)-33*t"
@@ -215,27 +196,67 @@
                         "56 - 77*t",
                         "-33"
                     ]
-                ],
-                "isClosed": false,
-                "isRoundTrip": true,
-                "speed": 5,
-                "timeStep": 1,
-                "name": "node17",
-                "sourceCode": "node.c"
+                ]
             },
             {
-                "functionPath": [
+                "name": "node18",
+                "source_code": "node.c",
+                "speed": 5,
+                "time_step": 1,
+                "is_closed": false,
+                "is_round_trip": true,
+                "path_segments": [
                     [
                         "-54+108*t",
                         "-81"
                     ]
-                ],
-                "isClosed": false,
-                "isRoundTrip": true,
+                ]
+            },
+            {
+                "name": "node7",
+                "source_code": "node.c",
                 "speed": 5,
-                "timeStep": 1,
-                "name": "node18",
-                "sourceCode": "node.c"
+                "time_step": 1,
+                "is_closed": false,
+                "is_round_trip": true,
+                "path_segments": [
+                    [
+                        "-131 + 262 * t",
+                        "128"
+                    ],
+                    [
+                        "131 + -72 * t",
+                        "128 + -30 * t"
+                    ],
+                    [
+                        "59 + -193 * t",
+                        "98"
+                    ],
+                    [
+                        "-134",
+                        "98 + -65 * t"
+                    ],
+                    [
+                        "-134 + 59 * t",
+                        "33 + -14 * t"
+                    ],
+                    [
+                        "-75",
+                        "19 + -115 * t"
+                    ],
+                    [
+                        "-75 + 202 * t",
+                        "-96 + 2 * t"
+                    ],
+                    [
+                        "127 + -1 * t",
+                        "-94 + -20 * t"
+                    ],
+                    [
+                        "126 + -258 * t",
+                        "-114 + -1 * t"
+                    ]
+                ]
             }
         ]
     }
