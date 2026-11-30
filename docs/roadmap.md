@@ -27,14 +27,14 @@ changelog.
   - if robustness is the goal, replace the minimum-degree constraint by true
     $g$-connectivity ($g$ node-disjoint paths: per-sensor flow with unit node
     capacities).
-- **Mobile time aggregation** (high priority: the 2026-11-30 experiment shows that
-  model size, not only LP strength, blocks the full horizon). Merge slots whose neighbourhood structure
-  $\lbrace(m,\mathcal N_m(t))\rbrace$ is identical, and weight them by multiplicity.
-  This is exact for the weighted objective and shrinks $T$.
-- **Mobile v3: Benders decomposition**. Given $y$, the subproblem separates into
-  independent shortest-path problems per (mobile, slot) when capacity does not bind.
-  That makes it a natural fit for Benders or branch-and-Benders-cut, where only $y$
-  is branched on.
+- **Mobile: stronger relaxations that stay small.** v3 single-commodity
+  ([D-014](decisions.md#d-014)) wins by size, but its LP is weak. Options:
+  - cut-set inequalities on $y$ (every installed component must reach the sink);
+  - per-entry flows restricted to arcs that can lie on a shortest path;
+  - Benders or branch-and-Benders-cut on the flow, branching only on $y$.
+- **Mobile with binding capacity.** v3 does not apply there, and v2 is the best
+  available. If calibrated instances make capacity bind
+  (see "Capacity calibration" above), this becomes the bottleneck.
 - **Scalability study**. Generate instances by number of candidates, mobiles and $T$
   to find where each solver/formulation pair stops being practical.
 

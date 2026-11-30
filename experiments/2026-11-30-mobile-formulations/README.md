@@ -121,3 +121,9 @@ processing the root node within 300 s on the 254k-row model.
 - **Longer runs.** Rerun T60 with 3600 s on Gurobi (v1 and v2) to get the actual
   optimum as a reference value.
 - **Objective.** Settle D-012, then repeat with `objective=lexicographic`.
+
+## Follow-up
+
+The full horizon was solved afterwards with the v3 formulation: see
+[2026-11-30-mobile-v3-entry-aggregation](../2026-11-30-mobile-v3-entry-aggregation/README.md).
+Its optimum, 23.088 with 21 motes, equals the v1 Gurobi incumbent above.

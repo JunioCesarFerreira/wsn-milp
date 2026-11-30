@@ -1,0 +1,16 @@
+{
+    "model": "mobile",
+    "instances": ["instances/mobile/problem2.json"],
+    "solvers": ["gurobi", "highs", "scip"],
+    "time_limit": 300,
+    "mip_gap": 1e-4,
+    "threads": null,
+    "repeats": 1,
+    "common": {"objective": "weighted", "variant": "v3"},
+    "cases": [
+        {"label": "v3-T6",       "slot_stride": 10, "entry_commodities": true},
+        {"label": "v3single-T6", "slot_stride": 10, "entry_commodities": false},
+        {"label": "v3-T60",       "slot_stride": 1, "entry_commodities": true},
+        {"label": "v3single-T60", "slot_stride": 1, "entry_commodities": false}
+    ]
+}

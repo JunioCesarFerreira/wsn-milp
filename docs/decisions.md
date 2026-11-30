@@ -115,7 +115,8 @@ and tested), and the LP bound is stronger. v2 is the default and v1 stays availa
 - Gurobi is faster with v1 on small horizons;
 - nothing closes the full horizon in 300 s.
 
-**Pending:** whether the default should depend on the solver.
+**Pending:** whether the default should depend on the solver. See also
+[D-014](#d-014): v3 now dominates when capacity cannot bind.
 
 <a id="d-012"></a>
 ### D-012: Weighted vs lexicographic objective (open)
@@ -132,3 +133,24 @@ problem definition.
 ### D-013: Target big-M is $B|\mathcal J|$ (accepted, 2026-11-30)
 
 The old code used $|\mathcal J|$, which is only valid for $B=1$.
+
+<a id="d-014"></a>
+### D-014: Mobile v3, entry-aggregated formulation (accepted, 2026-11-30)
+
+Fixed-to-fixed arcs do not depend on time. Without binding capacity, given $y$, each
+(mobile, slot) enters the network at some node $k$ and then follows a shortest path
+that does not depend on the slot. v3 therefore represents the fixed network once,
+with a single aggregated flow by default.
+
+- **Results:** it solves `problem2` T60 to optimality (Gurobi, 85 s), which no other
+  version does, and it is the fastest version on T6 for all three solvers
+  ([experiment](../experiments/2026-11-30-mobile-v3-entry-aggregation/README.md)).
+- **Restriction:** it is only valid when capacity cannot bind. The builder verifies
+  this and refuses otherwise.
+- **Commodity structure:** splitting the flow per entry node strengthens the LP but
+  was slower everywhere, so the single commodity is the default.
+- **Default variant:** still v2, pending [D-011](#d-011).
+
+The earlier roadmap idea of aggregating identical time slots was dropped: 58 of the
+60 slots of `problem2` have distinct neighbourhoods, and link costs differ in every
+slot.

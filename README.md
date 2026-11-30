@@ -10,7 +10,7 @@ reproducible experiments.
 
 | Model | Question | Versions | Docs |
 |---|---|---|---|
-| `mobile` | Which fixed motes are needed so that every **mobile** mote can reach the sink at every time slot, at minimum routing cost? | v1 (reference), **v2** (default) | [docs/models/mobile.md](docs/models/mobile.md) |
+| `mobile` | Which fixed motes are needed so that every **mobile** mote can reach the sink at every time slot, at minimum routing cost? | v1 (reference), v2 (default), **v3** (recommended when capacity cannot bind) | [docs/models/mobile.md](docs/models/mobile.md) |
 | `target` | Which fixed motes $k$-cover a set of **targets** while forming a network connected to the sink? | **v1** | [docs/models/target.md](docs/models/target.md) |
 
 Shared notation is in [docs/notation.md](docs/notation.md), and design decisions,
@@ -90,6 +90,7 @@ formulation.
 |---|---|---|
 | 2026-01-06 | [Solver comparison](experiments/2026-01-06-solver-comparison/report.md) (mobile, pre-v1) | Only Gurobi solved the mobile instance (~172 s); not reproducible (no scripts kept) |
 | 2026-11-30 | [Mobile formulations v1 vs v2](experiments/2026-11-30-mobile-formulations/README.md) | Same optimum; v2 always gives a stronger bound and lets HiGHS solve small horizons, but Gurobi is faster with v1 there; the full horizon (T=60) is open for every solver in 300 s |
+| 2026-11-30 | [Mobile v3, entry aggregation](experiments/2026-11-30-mobile-v3-entry-aggregation/README.md) | v3 single-commodity solves T=60 to optimality (Gurobi, 85 s; optimum 23,088,319.27, 21 motes) and T=6 on all three solvers |
 
 ## License
 
