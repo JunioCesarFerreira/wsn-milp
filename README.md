@@ -1,131 +1,96 @@
-# Mobile Wireless Sensor Network Coverage Problem
+# wsn-milp
 
-## Preprocessing
+Mixed-integer linear programming (MILP) models for planning wireless sensor
+networks (WSN): where to install fixed motes so that the network covers what it
+must and stays connected to the sink. This repository is the home of the models
+and of their evolution: versioned formulations, documented decisions and
+reproducible experiments.
 
-$$
-d_{ij}(t)=\Vert p_i(t)-p_j(t) \Vert_2
-$$
+## Models
 
+| Model | Question | Versions | Docs |
+|---|---|---|---|
+| `mobile` | Which fixed motes are needed so that every **mobile** mote can reach the sink at every time slot, at minimum routing cost? | v1 (reference), **v2** (default) | [docs/models/mobile.md](docs/models/mobile.md) |
+| `target` | Which fixed motes $k$-cover a set of **targets** while forming a network connected to the sink? | **v1** | [docs/models/target.md](docs/models/target.md) |
 
-$$
-A_{ij}(t)=\begin{cases}
-1,\quad &d_{ij}(t)\le R_{\text{com}},\\
-0, & \text{other cases}.
-\end{cases}
-$$
+Shared notation is in [docs/notation.md](docs/notation.md), and design decisions,
+with their rationale, are in [docs/decisions.md](docs/decisions.md). Open
+questions are tracked in [docs/roadmap.md](docs/roadmap.md).
 
+<p align="center">
+  <img src="docs/reference/mobile-v1-gurobi-routes.gif" width="48%" alt="Mobile model: active routes per time slot">
+  <img src="docs/reference/target-v1-gurobi-solution.png" width="48%" alt="Target model: installed sensors">
+</p>
 
-$$
-C_{ij}(t)=\max\Big\lbrace 0, C_0\big(1-k_{decay}d_{ij}(t)\big)^2\Big\rbrace
-$$
+## Quick start
 
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[highs,dev]"        # or .[gurobi], .[scip], .[all]
 
-$$
-e_{ij}(t) =
-\begin{cases}
-d_{ij}^2(t), & \text{if } 0 < d_{ij}(t) \le R_{\text{com}},\\
-(R_{\text{inter}} - d_{ij}(t))^2, & \text{if } R_{\text{com}} < d_{ij}(t)\le R_{\text{inter}},\\
-0, & \text{other cases}.
-\end{cases}
-$$
+# solve
+python -m wsnmilp solve target instances/target/simlab-targets.json --solver highs --plots
+python -m wsnmilp solve mobile instances/mobile/problem2.json --solver gurobi \
+    --set variant=v2 --time-limit 600 --plots --gif
 
+# change model parameters with --set (repeatable)
+python -m wsnmilp solve mobile instances/mobile/problem2.json \
+    --set variant=v1 --set slot_stride=10 --set objective=lexicographic
 
-$$
-\mathcal{E}_t=\big\lbrace(i,j)\in \mathcal{V}\times \mathcal{V}\ |\ 0<d_{ij}(t)\le R_{\text{com}},\ i\neq j\big\rbrace
-$$
+# tests
+pytest
+```
 
+Each run writes `output.json` (the input `problem` with only the installed
+candidates, ready for Simlab) and `summary.json` (parameters, solver, status,
+objective, bound, gap, runtime, model size) to `results/<model>-<variant>-<instance>-<solver>/`.
+The format is described in [docs/input-format.md](docs/input-format.md).
 
-## MILP
+Solvers: Gurobi (`gurobipy`, licence required; the `gurobipy` major version must
+match the licence, e.g. `pip install "gurobipy>=13,<14"` for a v13 licence), HiGHS (`highspy`) and SCIP
+(`pyscipopt`). Each model is built once by a small solver-agnostic layer
+([`milp.py`](src/wsnmilp/milp.py)), so every solver receives exactly the same
+formulation.
 
-$$
-\begin{aligned}
-  \min_{y,z,x}\quad 
-    & w\sum_{j\in\mathcal J} y_j 
-    + \sum_{t\in\mathcal T}\sum_{(i,j)\in \mathcal E_t}e_{ij}(t) x_{ij}(t)
-    \\
-\text{s.a.}\quad
-  & z_{ij}(t)\le y_i,\quad z_{ij}(t)\le y_j,
-  && \forall (i,j)\in\mathcal E_t\cap(\mathcal{J}\times\mathcal{J}),\ \forall t\in\mathcal T,
-  \\
-  & z_{sj}(t) \le y_j,\quad z_{js}(t) \le y_j, 
-  && \forall j\in\mathcal{J}\ | \ (s,j),(j,s)\in\mathcal{E}_t,\ \forall t\in\mathcal T,
-  \\
-  & 0\le x_{ij}(t)\le C_{ij}(t)\ z_{ij}(t), 
-  && \forall (i,j)\in\mathcal E_t,\ \forall t\in\mathcal T,
-  \\
-  & \sum_{i:(m,i)\in \mathcal E_t} x_{mi}(t) - \sum_{i:(i,m)\in \mathcal E_t} x_{im}(t) = b_m,
-  && \forall m\in\mathcal M,\ \forall t\in\mathcal T,
-  \\
-  & \sum_{i:(j,i)\in \mathcal E_t} x_{ji}(t) - \sum_{i:(i,j)\in \mathcal E_t} x_{ij}(t) = 0,
-  && \forall j\in\mathcal J,\ \forall t\in\mathcal T,
-  \\
-  & \sum_{i:(i,s)\in \mathcal E_t} x_{i s}(t) = \sum_{m\in\mathcal M} b_m,
-  && \forall t\in\mathcal T,
-  \\
-  & y_j\in\lbrace0,1\rbrace, 
-  && \forall j\in\mathcal J,
-  \\
-  & z_{ij}(t)\in\lbrace0,1\rbrace,\quad x_{ij}(t)\ge 0, 
-  && \forall (i,j)\in\mathcal{E}_t,\ \forall t\in\mathcal T.
-\end{aligned}
-$$
+## Repository layout
 
----
+```
+├── src/wsnmilp/
+│   ├── instance.py        # load/validate/write instances (Simlab `problem` format; legacy accepted)
+│   ├── geometry.py        # d_ij, A_ij, C_ij, e_ij
+│   ├── trajectories.py    # discretisation of mobile trajectories
+│   ├── milp.py            # solver-agnostic model + Gurobi/HiGHS/SCIP backends
+│   ├── models/            # mobile.py (v1, v2), target.py (v1)
+│   ├── viz/               # figures and GIFs
+│   ├── cli.py             # `python -m wsnmilp ...`
+│   └── experiment.py      # runs an experiment grid from a config.json
+├── instances/             # input instances, by model
+├── experiments/           # one dated folder per experiment: config, results.csv, README
+├── docs/                  # notation, models, decisions, roadmap, input format, reference results
+├── notebooks/             # exploratory notes (legacy input format)
+└── tests/                 # formulas, I/O, backend agreement, equivalence between model versions
+```
 
-# Target Coverage Problem in Wireless Sensor Networks
+## Working conventions
 
-## Preprocessing
+- **A model change gets a new version** (`variant`) when it changes the formulation.
+  Keep the previous one runnable, add a test showing what is preserved (same optimum,
+  or the stated difference), and update the model's changelog.
+- **A decision gets a `D-NNN` entry** in [docs/decisions.md](docs/decisions.md).
+- **An experiment gets a folder** `experiments/YYYY-MM-DD-<name>/` with `config.json`
+  and a `README.md` that states the question, protocol, results and conclusions.
+  Run it with `python -m wsnmilp.experiment experiments/<dir>/config.json`. The runner
+  can be resumed and records solver versions and host information in `results.csv`.
+- Outputs are not versioned (`results/`, `experiments/*/runs/`). Curated reference
+  results go to [docs/reference/](docs/reference/).
 
-$$
-a_{hj} =
-\begin{cases}
-1, & \text{if } \Vert \xi_h - q_j\Vert_2 \le R_{\text{cov}},\\
-0, & \text{other cases,}
-\end{cases}
-$$
+## Experiments
 
-## MILP
+| Date | Experiment | Takeaway |
+|---|---|---|
+| 2026-01-06 | [Solver comparison](experiments/2026-01-06-solver-comparison/report.md) (mobile, pre-v1) | Only Gurobi solved the mobile instance (~172 s); not reproducible (no scripts kept) |
+| 2026-11-30 | [Mobile formulations v1 vs v2](experiments/2026-11-30-mobile-formulations/README.md) | Same optimum; v2 always gives a stronger bound and lets HiGHS solve small horizons, but Gurobi is faster with v1 there; the full horizon (T=60) is open for every solver in 300 s |
 
-$$
-\begin{aligned}
-  \min_{y,z,x}\quad
-  & w \sum_{j\in\mathcal{J}} y_j
-    + \sum_{(i,j)\in\mathcal{E}} e_{ij}\,z_{ij}
-    \\
-  \text{s.a.}\quad
-  & z_{ij} \le y_i,\quad z_{ij} \le y_j,
-  && \forall (i,j)\in\mathcal{E}\cap(\mathcal{J}\times\mathcal{J}), 
-  \\
-  & z_{sj} \le y_j,\quad z_{js} \le y_j, 
-  && \forall j\in\mathcal{J}\,|\, (s,j),(j,s)\in\mathcal{E},
-  \\
-  & 0 \le x_{ij} \le M_{\max}\ z_{ij},
-  && \forall (i,j)\in\mathcal{E}, 
-  \\
-  & \sum_{i:(j,i)\in\mathcal{E}} x_{ji}
-      - \sum_{i:(i,j)\in\mathcal{E}} x_{ij}
-      = B y_j,
-  && \forall j\in\mathcal{J}, 
-  \\
-  & \sum_{i:(i,s)\in\mathcal{E}} x_{is}
-      = \sum_{j\in\mathcal{J}} B y_j,
-  && \text{(sink node)}, 
-  \\
-  & \sum_{j\in\mathcal{J}} a_{hj}\,y_j \;\ge\; \mathbf{k},
-  && \forall h\in\mathcal{H}, 
-  \\
-  & \sum_{i:(i,j)\in\mathcal{E}} A_{ij}\,y_i
-      \;\ge\; \mathbf{g}\,y_j,
-  && \forall j\in\mathcal{J}, 
-  \\
-  & y_j \in \lbrace0,1\rbrace,\quad g_j \ge 0,
-  && \forall j\in\mathcal{J},
-  \\
-  & z_{ij} \in \lbrace0,1\rbrace,\quad x_{ij} \ge 0,
-  && \forall (i,j)\in\mathcal{E}.
-\end{aligned}
-$$
+## License
 
----
-
-
+See [LICENSE](LICENSE).
