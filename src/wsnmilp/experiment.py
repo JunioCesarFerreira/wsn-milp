@@ -74,7 +74,7 @@ def run_grid(config_path: Path, only_solver: str | None = None) -> Path:
 
     new_file = not csv_path.exists()
     with open(csv_path, "a", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=CSV_FIELDS, extrasaction="ignore")
+        w = csv.DictWriter(f, fieldnames=CSV_FIELDS, extrasaction="ignore", lineterminator="\n")
         if new_file:
             w.writeheader()
         for inst_rel, case, solver, rep in itertools.product(
