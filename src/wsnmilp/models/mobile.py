@@ -16,9 +16,19 @@ Formulações (ver docs/models/mobile.md):
       onde ela pode efetivamente limitar o fluxo;
     * adiciona cortes de cobertura: sum_{j in N_m(t)} y_j >= 1 quando o
       móvel m não alcança o sink diretamente no instante t.
+
+- v3: agregação por nó de entrada. Válida somente quando a capacidade não
+  limita o fluxo (verificado na construção). Os arcos entre nós fixos são
+  invariantes no tempo; dado y, cada (m, t) escolhe um nó de entrada k e o
+  dado segue por um caminho mínimo de k ao sink, que não depende de t. Assim
+  a rede fixa é representada uma única vez (fluxo por nó de entrada k), em
+  vez de uma vez por instante (v1) ou por (móvel, instante) (v2).
+  Padrão: fluxo agregado único (entry_commodities=False), o mais rápido nos
+  experimentos; entry_commodities=True desagrega por nó de entrada.
 """
 from __future__ import annotations
 
+import heapq
 from dataclasses import asdict, dataclass, field
 
 import numpy as np
@@ -28,7 +38,7 @@ from ..instance import SINK, Instance, mob_id
 from ..milp import BINARY, LinearModel, Result, lin_sum
 from ..trajectories import make_mobile_trajectory_fn
 
-VARIANTS = ("v1", "v2")
+VARIANTS = ("v1", "v2", "v3")
 OBJECTIVES = ("weighted", "lexicographic")
 
 
@@ -42,7 +52,8 @@ class MobileParams:
     objective: str = "weighted"   # 'weighted' | 'lexicographic' (min #nós, depois energia)
     duration: int | None = None   # horizonte; padrão: instance.duration ou 60
     slot_stride: int = 1          # usa apenas t = 1, 1+k, 1+2k, ... (amostragem temporal)
-    cover_cuts: bool = True       # (v2) cortes de cobertura
+    cover_cuts: bool = True       # (v2, v3) cortes de cobertura
+    entry_commodities: bool = False  # (v3) True: um fluxo por nó de entrada (maior, LP mais forte)
 
     def validate(self):
         if self.variant not in VARIANTS:
@@ -64,8 +75,9 @@ class MobileModel:
     C: dict                         # (i, j, t) -> capacidade nominal
     e: dict                         # (i, j, t) -> custo e_ij(t)
     y: dict                         # j -> Var
-    x: dict                         # v1: (i,j,t) -> Var ; v2: (m,i,j,t) -> Var
+    x: dict                         # v1: (i,j,t) -> Var ; v2: (m,i,j,t) -> Var ; v3: (m,m,k,t) -> Var
     z: dict = field(default_factory=dict)
+    g: dict = field(default_factory=dict)   # v3: (k, a, b) -> Var (fluxo agregado na rede fixa)
     obj_install: object = None
     obj_energy: object = None
     r_mobile: object = None         # (name, t) -> np.ndarray
@@ -85,12 +97,51 @@ class MobileModel:
 
     def flows(self, res: Result, eps: float = 1e-6) -> dict:
         """Fluxo agregado por arco: (i, j, t) -> valor (somente > eps)."""
+        if self.params.variant == "v3":
+            return self._flows_v3(res, eps)
         out: dict = {}
         for key, v in self.x.items():
             i, j, t = key[-3:]
             val = res.value(v)
             if val > eps:
                 out[(i, j, t)] = out.get((i, j, t), 0.0) + val
+        return out
+
+    def _flows_v3(self, res: Result, eps: float) -> dict:
+        """
+        Reconstrói as rotas por instante: o trecho móvel -> entrada vem da
+        solução; o trecho entrada -> sink segue o caminho mínimo (custo e_ab)
+        na rede de nós instalados. No ótimo, isso tem o mesmo custo do fluxo
+        agregado g do modelo.
+        """
+        inst_set = {j for j, v in self.y.items() if res.value(v) > 0.5}
+        t0 = self.slots[0]
+        radj: dict = {}
+        for (a, b) in self.arcs[t0]:
+            if a in inst_set and (b == SINK or b in inst_set):
+                radj.setdefault(b, []).append((a, self.e[(a, b, t0)]))
+        dist_s, nxt = {SINK: 0.0}, {}
+        heap = [(0.0, 0, SINK)]
+        cnt = 1
+        while heap:
+            d, _, b = heapq.heappop(heap)
+            if d > dist_s.get(b, float("inf")):
+                continue
+            for a, w in radj.get(b, []):
+                if d + w < dist_s.get(a, float("inf")):
+                    dist_s[a], nxt[a] = d + w, b
+                    heapq.heappush(heap, (d + w, cnt, a))
+                    cnt += 1
+        out: dict = {}
+        for (mn, _, k, t), v in self.x.items():
+            val = res.value(v)
+            if val <= eps:
+                continue
+            out[(mn, k, t)] = out.get((mn, k, t), 0.0) + val
+            node = k
+            while node != SINK and node in nxt:
+                out[(node, nxt[node], t)] = out.get((node, nxt[node], t), 0.0) + val
+                node = nxt[node]
         return out
 
     def extract(self, res: Result) -> dict:
@@ -185,8 +236,10 @@ def build_mobile(inst: Instance, p: MobileParams | None = None) -> MobileModel:
 
     if p.variant == "v1":
         _build_v1(mm, out_arcs, in_arcs, M_nodes)
-    else:
+    elif p.variant == "v2":
         _build_v2(mm, out_arcs, in_arcs, M_nodes)
+    else:
+        _build_v3(mm, out_arcs, in_arcs, M_nodes)
 
     mm.obj_install = lin_sum(y.values())
     return mm
@@ -270,6 +323,87 @@ def _build_v2(mm: MobileModel, out_arcs, in_arcs, M_nodes):
                 mdl.add_constr(flow - cap * y[n], "<=", 0)
 
     mm.obj_energy = lin_sum(mm.e[k[1:]] * v for k, v in x.items())
+
+
+def _build_v3(mm: MobileModel, out_arcs, in_arcs, M_nodes):
+    mdl, y, x, g = mm.model, mm.y, mm.x, mm.g
+    J = mm.inst.J
+    p = mm.params
+
+    # Pré-condição: capacidade nunca limita (v3 descarta a capacidade por instante)
+    for t in mm.slots:
+        total_t = sum(mm.demand[(mn[1], t)] for mn in M_nodes)
+        for (i, j) in mm.arcs[t]:
+            load = mm.demand[(i[1], t)] if i[0] == "m" else total_t
+            if load > mm.C[(i, j, t)] + 1e-12:
+                raise ValueError(
+                    "v3 requer capacidade não limitante (demanda que pode passar no arco "
+                    f"<= C_ij(t)); violado em {(i, j, t)}: {load} > {mm.C[(i, j, t)]:.3f}. "
+                    "Use variant=v2.")
+
+    # Arcos da rede fixa (origem candidata): invariantes no tempo
+    t0 = mm.slots[0]
+    fixed_arcs = [(a, b) for (a, b) in mm.arcs[t0] if a[0] == "j"]
+    e_fixed = {a: mm.e[(*a, t0)] for a in fixed_arcs}
+
+    # (1) Escolha do nó de entrada: u_{m,t,k} = x_{mk}(t)
+    supply = {k: [] for k in J}     # termos u que entram na rede por k
+    U = {k: 0.0 for k in J}         # limite superior da oferta em k
+    for t in mm.slots:
+        for mn in M_nodes:
+            b = mm.demand[(mn[1], t)]
+            if b <= 0:
+                continue
+            outs = out_arcs[t].get(mn, [])
+            for k in outs:
+                v = mdl.add_var(ub=b)
+                x[(mn, mn, k, t)] = v
+                if k != SINK:  # entrada direta no sink não usa a rede fixa
+                    mdl.add_constr(v - b * y[k], "<=", 0)
+                    supply[k].append(v)
+                    U[k] += b
+            mdl.add_constr(lin_sum(x[(mn, mn, k, t)] for k in outs), "==", b)
+            if p.cover_cuts and SINK not in outs:
+                mdl.add_constr(lin_sum(y[k] for k in outs), ">=", 1)
+
+    f_out, f_in = {}, {}
+    for (a, b) in fixed_arcs:
+        f_out.setdefault(a, []).append(b)
+        f_in.setdefault(b, []).append(a)
+
+    entries = [k for k in J if U[k] > 0]
+    if p.entry_commodities:
+        # (2a) Um commodity por nó de entrada k, com oferta D_k = sum u
+        for k in entries:
+            D = mdl.add_var(ub=U[k])
+            mdl.add_constr(D - lin_sum(supply[k]), "==", 0)
+            for (a, b) in fixed_arcs:
+                v = mdl.add_var(ub=U[k])
+                g[(k, a, b)] = v
+                mdl.add_constr(v - D, "<=", 0)                  # nunca excede a oferta
+                mdl.add_constr(v - U[k] * y[a], "<=", 0)
+                if b != SINK:
+                    mdl.add_constr(v - U[k] * y[b], "<=", 0)
+            for n in J:
+                rhs = D if n == k else 0.0
+                mdl.add_constr(lin_sum(g[(k, n, b)] for b in f_out.get(n, []))
+                               - lin_sum(g[(k, a, n)] for a in f_in.get(n, [])) - rhs, "==", 0)
+    else:
+        # (2b) Fluxo agregado único (menor, relaxação mais fraca)
+        Utot = sum(U.values())
+        for (a, b) in fixed_arcs:
+            v = mdl.add_var(ub=Utot)
+            g[("all", a, b)] = v
+            mdl.add_constr(v - Utot * y[a], "<=", 0)
+            if b != SINK:
+                mdl.add_constr(v - Utot * y[b], "<=", 0)
+        for n in J:
+            mdl.add_constr(lin_sum(g[("all", n, b)] for b in f_out.get(n, []))
+                           - lin_sum(g[("all", a, n)] for a in f_in.get(n, []))
+                           - lin_sum(supply[n]), "==", 0)
+
+    mm.obj_energy = (lin_sum(mm.e[(mn, k, t)] * v for (mn, _, k, t), v in x.items())
+                     + lin_sum(e_fixed[(a, b)] * v for (_, a, b), v in g.items()))
 
 
 def params_dict(p: MobileParams) -> dict:

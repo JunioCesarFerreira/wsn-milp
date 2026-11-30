@@ -36,9 +36,10 @@ def test_mobile_v2_has_no_arc_binaries(tiny_mobile_path):
 
 
 @needs_solver
-def test_mobile_flows_reach_sink(tiny_mobile_path):
+@pytest.mark.parametrize("variant", ["v1", "v2", "v3"])
+def test_mobile_flows_reach_sink(tiny_mobile_path, variant):
     inst = load_instance(tiny_mobile_path)
-    mm = build_mobile(inst, MobileParams())
+    mm = build_mobile(inst, MobileParams(variant=variant))
     res = mm.solve(REF)
     flows = mm.flows(res)
     installed = set(mm.extract(res)["installed"])
@@ -117,3 +118,30 @@ def test_mobile_v1_v2_equivalence_random(tiny_mobile_path, seed):
     o2 = build_mobile(inst, MobileParams(variant="v2", C0=1.5)).solve(REF, mip_gap=1e-9)
     assert o1.status == o2.status == "optimal"
     assert o2.objective == pytest.approx(o1.objective, rel=1e-7)
+
+
+@needs_solver
+@pytest.mark.parametrize("seed", [None, 0, 1, 2, 3, 4])
+@pytest.mark.parametrize("entry_commodities", [True, False])
+def test_mobile_v3_matches_v1_optimum(tiny_mobile_path, seed, entry_commodities):
+    """v3 (rede fixa agregada por nó de entrada) tem o mesmo ótimo da v1."""
+    from wsnmilp.instance import add_random_candidates
+
+    inst = load_instance(tiny_mobile_path)
+    if seed is not None:
+        inst = add_random_candidates(inst, 12, seed=seed)
+    o1 = build_mobile(inst, MobileParams(variant="v1")).solve(REF, mip_gap=1e-9)
+    m3 = build_mobile(inst, MobileParams(variant="v3", entry_commodities=entry_commodities))
+    o3 = m3.solve(REF, mip_gap=1e-9)
+    assert o1.status == o3.status == "optimal"
+    assert o3.objective == pytest.approx(o1.objective, rel=1e-7)
+    # as rotas reconstruídas têm o mesmo custo de energia do modelo
+    flows = m3.flows(o3)
+    energy = sum(v * m3.e[k] for k, v in flows.items())
+    assert energy == pytest.approx(m3.extract(o3)["energy"], rel=1e-6)
+
+
+def test_mobile_v3_rejects_binding_capacity(tiny_mobile_path):
+    inst = load_instance(tiny_mobile_path)
+    with pytest.raises(ValueError, match="capacidade não limitante"):
+        build_mobile(inst, MobileParams(variant="v3", C0=1.5))

@@ -14,6 +14,7 @@ routing cost.
 |---|---|---|
 | [v1](#v1-reference-formulation) | reference | single-commodity flow per slot, arc binaries $z_{ij}(t)$ |
 | [v2](#v2-strengthened-formulation) | default | same optimum, stronger bound; no $z$, flow split per mobile, coverage cuts |
+| [v3](#v3-entry-aggregated-formulation) | **recommended** when capacity cannot bind | same optimum; fixed network represented once; the only version that solves the full horizon |
 
 ## Preprocessing
 
@@ -157,17 +158,98 @@ case.
 |---|---|---|
 | constraints | 57,319 | 254,342 |
 
+## v3: entry-aggregated formulation
+
+**Applicability:** only when capacity cannot bind, i.e.
+$\sum_{m\in\mathcal M_{ij}} b_{mt}\le C_{ij}(t)$ on every arc. The builder checks this
+and refuses otherwise. It holds in `problem2` ($C\ge 8.1>7$).
+
+**Idea.** The arcs between fixed nodes,
+$\mathcal A^F=\lbrace(a,b)\in\mathcal A_t: a\in\mathcal J\rbrace$, do not depend on $t$.
+Only the arcs leaving mobiles do. Without binding capacity, once $y$ is fixed the
+cheapest route for $(m,t)$ is:
+
+1. a first hop to some entry node $k\in\mathcal N_m(t)$ (an installed candidate, or the
+   sink itself);
+2. a shortest path from $k$ to $s$ in the installed network. This path is the same
+   for every slot and every mobile.
+
+So the fixed network only needs to be represented once, with flow aggregated by entry
+node, instead of once per slot (v1) or once per (mobile, slot) (v2).
+
+Variables:
+
+- $u_{mtk}\ge 0$: data of $m$ at slot $t$ entering the network at $k$ (this is
+  $x_{mk}(t)$ of v1);
+- $D_k$: total supply entering at $k$;
+- $g^k_{ab}\ge 0$: flow on fixed arc $(a,b)$ of the data that entered at $k$.
+
+Let $U_k=\sum_{(m,t):k\in\mathcal N_m(t)} b_{mt}$.
+
+$$
+\begin{aligned}
+\min\quad
+  & w\sum_{j\in\mathcal J} y_j
+  + \sum_{t,m}\sum_{k\in\mathcal N_m(t)} e_{mk}(t)\,u_{mtk}
+  + \sum_{k\in\mathcal J}\sum_{(a,b)\in\mathcal A^F} e_{ab}\,g^k_{ab}
+\\
+\text{s.t.}\quad
+  & \sum_{k\in\mathcal N_m(t)} u_{mtk} = b_{mt},\qquad u_{mtk}\le b_{mt}\,y_k\ \ (k\in\mathcal J),
+  && \forall t,m,
+\\
+  & D_k=\sum_{(m,t)} u_{mtk},
+  && \forall k\in\mathcal J,
+\\
+  & \sum_{b} g^k_{nb}-\sum_{a} g^k_{an} = \begin{cases}D_k,& n=k\\ 0,& n\ne k\end{cases},
+  && \forall k,\ n\in\mathcal J,
+\\
+  & g^k_{ab}\le D_k,\quad g^k_{ab}\le U_k\,y_a,\quad g^k_{ab}\le U_k\,y_b\ \ (b\ne s),
+  && \forall k,\ (a,b)\in\mathcal A^F,
+\\
+  & \sum_{k\in\mathcal N_m(t)\cap\mathcal J} y_k\ \ge 1,
+  && \forall t,m:\ s\notin\mathcal N_m(t),
+\\
+  & y_j\in\lbrace0,1\rbrace .
+\end{aligned}
+$$
+
+**Single commodity (default).** With `entry_commodities=false`, the default, all
+$g^k$ are merged into one flow $g_{ab}$ with big-M $\sum_k U_k$, and the supply at $k$ is
+$\sum_{(m,t)}u_{mtk}$. The model is much smaller and its relaxation weaker, and it
+is the fastest version in practice. The per-entry form above is kept as
+`entry_commodities=true`.
+
+**Why it is exact.** Any v1 solution maps to a v3 solution of no greater cost:
+reroute every unit along a shortest installed path from its entry node. Any v3
+solution maps back to v1 by decomposing each $g^k$ into paths and replaying them at
+every slot. Capacity is not needed because it cannot bind (checked at build time).
+
+**Routes.** The routes per slot (`MobileModel.flows`, used by the GIFs) are
+rebuilt as mobile → entry from $u$, then a shortest path in the installed network.
+
+**Size on `problem2` (T = 60).**
+
+| | v1 | v2 | v3 | v3 (single commodity) |
+|---|---:|---:|---:|---:|
+| variables | 37,364 | 116,272 | 18,772 | 2,723 |
+| binaries | 18,712 | 60 | 60 | 60 |
+| constraints | 57,319 | 254,342 | 55,322 | 3,779 |
+
 ## Which version to use
 
-Measured in [experiments/2026-11-30-mobile-formulations](../../experiments/2026-11-30-mobile-formulations/README.md)
+From the [v1/v2 experiment](../../experiments/2026-11-30-mobile-formulations/README.md)
+and the [v3 experiment](../../experiments/2026-11-30-mobile-v3-entry-aggregation/README.md)
 (300 s limit):
 
-- **HiGHS, small horizons:** prefer v2. It solves 6 slots of `problem2` in about
-  165 s, while v1 leaves a 17.5% gap.
-- **Gurobi:** v1 is faster on 6 slots (23 s vs 48 s), and v2 gives the better bound
-  on 60 slots (10.9% vs 12.3% gap). Neither closes the full horizon in 300 s.
-- **Full horizon, any solver:** size is the bottleneck. The next steps are slot
-  aggregation and decomposition (see the [roadmap](../roadmap.md)).
+- **Capacity cannot bind** (checked by the v3 builder): use **v3** with its default
+  single commodity. It solves `problem2` T60 to optimality on Gurobi in about 85 s,
+  and T6 on all three solvers (Gurobi 8 s, SCIP 89 s, HiGHS 147 s). No other version
+  closes T60, and no other version lets SCIP solve T6.
+- **Capacity can bind:** v2 on HiGHS and SCIP, where it gives a much better bound
+  than v1; v1 or v2 on Gurobi (v1 was faster on T6, v2 gave the better bound on T60).
+- **Reference values for `problem2`** (weighted objective, $w=10^6$):
+  - T6 (`slot_stride=10`): optimum 16,231,972.10, 16 motes;
+  - T60: optimum **23,088,319.27**, 21 motes.
 
 ## Objective
 
@@ -179,6 +261,10 @@ Use `objective=lexicographic` to minimise $\sum y$ first and then energy, or pic
 $w$ deliberately ([D-012](../decisions.md#d-012)).
 
 ## Changelog
+
+- **v3** (2026-11-30): fixed network represented once, with flow aggregated by entry
+  node, for the regime where capacity cannot bind. The default is a single
+  aggregated commodity; `entry_commodities=true` splits the flow per entry node.
 
 - **v2** (2026-11-30): removed $z$, multi-commodity flow, coverage cuts, aggregate
   capacity only where it can bind. Optional lexicographic objective.
