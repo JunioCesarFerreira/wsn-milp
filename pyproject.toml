@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wsnmilp"
+version = "0.2.0"
+description = "MILP models for wireless sensor network (WSN) planning: mobile coverage and target coverage."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = ["numpy", "matplotlib", "pillow"]
+
+[project.optional-dependencies]
+gurobi = ["gurobipy"]
+highs = ["highspy"]
+scip = ["pyscipopt"]
+all = ["gurobipy", "highspy", "pyscipopt"]
+dev = ["pytest", "highspy"]
+
+[project.scripts]
+wsnmilp = "wsnmilp.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
