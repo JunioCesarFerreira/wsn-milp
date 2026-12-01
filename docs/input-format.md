@@ -40,6 +40,27 @@ used by Simlab ([D-003](decisions.md#d-003)). Loader:
   Check that Simlab ignores them, or adopt them there.
 - Candidates are named `node1..nodeN` in input order. Model ids are `("j", "nodeK")`.
 
+## Synthetic instances
+
+`python -m wsnmilp generate mobile --candidates N --mobiles M --seed S --out FILE`
+([`generators.py`](../src/wsnmilp/generators.py)) writes a mobile instance in this
+format, calibrated on `problem2`:
+
+- **Region:** a square of side $37.5\sqrt N$ (mean spacing 37.5, about 5–6
+  neighbours per candidate at $R_{\text{com}}=50$), centred on the sink at $(0,0)$.
+  The region grows with $N$, so more candidates means a larger network, not a
+  denser one.
+- **Candidates:** one per cell of a $\lceil\sqrt N\rceil^2$ grid (cells drawn at
+  random), jittered inside the cell.
+- **Trajectories:** a closed rectangle, a closed ellipse or a round-trip polyline
+  of 1–3 segments, drawn at random inside the region shrunk by 10%.
+- **Feasibility:** every (mobile, slot) must have, within $R_{\text{com}}$, the
+  sink or a candidate connected to the sink. Otherwise the instance is redrawn
+  with a derived seed.
+- **Determinism:** the generator parameters, including the seed and the attempt
+  number, are stored in a top-level `generator` object next to `problem`, and the
+  same parameters always give the same file.
+
 ## Output
 
 Each run writes to its output directory:

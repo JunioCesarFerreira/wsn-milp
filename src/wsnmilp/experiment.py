@@ -41,7 +41,16 @@ CSV_FIELDS = [
     "gap", "runtime_s", "nodes", "n_installed", "energy", "link_cost", "model_vars",
     "model_integer_vars", "model_constrs", "model_nonzeros", "T", "n_slots", "build_s",
     "solver_version", "time_limit", "mip_gap_target", "threads", "params", "timestamp",
+    "phases",
 ]
+PHASE_KEYS = ("status", "objective", "bound", "gap", "runtime_s")
+
+
+def _phases_cell(phases) -> str:
+    """Fases do objetivo lexicográfico, compactadas em JSON (vazio se não houver)."""
+    if not phases:
+        return ""
+    return json.dumps([{k: p.get(k) for k in PHASE_KEYS} for p in phases])
 
 
 def repo_root(start: Path) -> Path:
@@ -73,8 +82,12 @@ def run_grid(config_path: Path, only_solver: str | None = None) -> Path:
                 done.add((row["instance"], row["case"], row["solver"], row["repeat"]))
 
     new_file = not csv_path.exists()
+    fields = CSV_FIELDS
+    if not new_file:  # retomada: mantém o cabeçalho existente (versões antigas têm menos colunas)
+        with open(csv_path, newline="", encoding="utf-8") as f:
+            fields = next(csv.reader(f))
     with open(csv_path, "a", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=CSV_FIELDS, extrasaction="ignore", lineterminator="\n")
+        w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore", lineterminator="\n")
         if new_file:
             w.writeheader()
         for inst_rel, case, solver, rep in itertools.product(
@@ -99,7 +112,8 @@ def run_grid(config_path: Path, only_solver: str | None = None) -> Path:
                 log.exception("falhou: %s", key)
                 summ = {"status": f"error: {type(exc).__name__}: {exc}", "has_solution": False}
             row = {**summ, "instance": inst_name, "case": label, "solver": solver,
-                   "repeat": rep, "params": json.dumps(overrides, sort_keys=True)}
+                   "repeat": rep, "params": json.dumps(overrides, sort_keys=True),
+                   "phases": _phases_cell(summ.get("phases"))}
             w.writerow(row)
             f.flush()
     return csv_path

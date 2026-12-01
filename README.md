@@ -37,6 +37,10 @@ python -m wsnmilp solve mobile instances/mobile/problem2.json --solver gurobi \
 python -m wsnmilp solve mobile instances/mobile/problem2.json \
     --set variant=v1 --set slot_stride=10 --set objective=lexicographic
 
+# generate a synthetic mobile instance (deterministic for a given seed)
+python -m wsnmilp generate mobile --candidates 120 --mobiles 14 --seed 1 \
+    --out instances/mobile/synthetic/c120-m14-s1.json
+
 # tests
 pytest
 ```
@@ -60,11 +64,12 @@ formulation.
 │   ├── geometry.py        # d_ij, A_ij, C_ij, e_ij
 │   ├── trajectories.py    # discretisation of mobile trajectories
 │   ├── milp.py            # solver-agnostic model + Gurobi/HiGHS/SCIP backends
-│   ├── models/            # mobile.py (v1, v2), target.py (v1)
+│   ├── models/            # mobile.py (v1, v2, v3), target.py (v1)
+│   ├── generators.py      # synthetic mobile instances
 │   ├── viz/               # figures and GIFs
 │   ├── cli.py             # `python -m wsnmilp ...`
 │   └── experiment.py      # runs an experiment grid from a config.json
-├── instances/             # input instances, by model
+├── instances/             # input instances, by model (instances/mobile/synthetic: generated)
 ├── experiments/           # one dated folder per experiment: config, results.csv, README
 ├── docs/                  # notation, models, decisions, roadmap, input format, reference results
 ├── notebooks/             # exploratory notes (legacy input format)

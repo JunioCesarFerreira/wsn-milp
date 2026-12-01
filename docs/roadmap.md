@@ -41,6 +41,4 @@ changelog.
 ## Engineering
 
 - Continuous integration (GitHub Actions): `pytest` with HiGHS.
-- An instance generator (random candidate grids and trajectories) under
-  `src/wsnmilp/generators.py`.
 - Port the notebooks to the package API and the `problem` format.

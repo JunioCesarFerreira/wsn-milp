@@ -3,6 +3,7 @@ Linha de comando.
 
     python -m wsnmilp info INSTANCIA
     python -m wsnmilp solve {mobile,target} INSTANCIA [opções]
+    python -m wsnmilp generate mobile --candidates N --mobiles M [--seed S] --out ARQ
 
 Exemplos:
     python -m wsnmilp solve mobile instances/mobile/problem2.json --solver highs \
@@ -152,6 +153,15 @@ def main(argv: list[str] | None = None) -> int:
     a = sub.add_parser("info", help="descreve uma instância")
     a.add_argument("instance")
 
+    g = sub.add_parser("generate", help="gera uma instância sintética")
+    g.add_argument("model", choices=["mobile"])
+    g.add_argument("--candidates", type=int, required=True)
+    g.add_argument("--mobiles", type=int, required=True)
+    g.add_argument("--seed", type=int, default=0)
+    g.add_argument("--spacing", type=float, default=37.5, help="espaçamento médio dos candidatos")
+    g.add_argument("--duration", type=int, default=60)
+    g.add_argument("--out", type=Path, required=True)
+
     s = sub.add_parser("solve", help="constrói e resolve um modelo")
     s.add_argument("model", choices=sorted(MODELS))
     s.add_argument("instance")
@@ -174,6 +184,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "info":
         inst = load_instance(args.instance)
         print(inst.describe())
+        return 0
+
+    if args.cmd == "generate":
+        from .generators import generate_mobile
+        data = generate_mobile(args.candidates, args.mobiles, seed=args.seed,
+                               spacing=args.spacing, duration=args.duration,
+                               name=args.out.stem)
+        save_json(data, args.out)
+        print(load_instance(args.out).describe())
+        print(f"{'saída':>20}: {args.out}")
         return 0
 
     params_cls, _ = MODELS[args.model]
