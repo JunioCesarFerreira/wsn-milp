@@ -264,9 +264,14 @@ class LinearModel:
         Se uma fase parar por tempo, usa o melhor valor incumbente como teto (a
         solução final deixa de ser certificadamente lexicográfica: status
         'time_limit').
+
+        Se uma fase posterior terminar sem solução (por exemplo, por falta de
+        tempo), devolve a solução da fase anterior, que satisfaz todas as
+        restrições, com o objetivo avaliado na última função e o limitante da
+        fase que falhou (válido: o teto imposto contém a solução lexicográfica).
         """
         n_rows = self.num_constrs
-        phases, total, res = [], 0.0, None
+        phases, total, res, prev = [], 0.0, None, None
         try:
             for k, f in enumerate(objectives):
                 tl = None if time_limit is None else max(1.0, time_limit - total)
@@ -275,7 +280,10 @@ class LinearModel:
                 phases.append({"phase": k + 1, **{kk: vv for kk, vv in res.summary().items()
                                                    if kk != "phases"}})
                 if not res.has_solution:
+                    if prev is not None:
+                        res = _fallback_to_previous(prev, res, objectives[-1])
                     break
+                prev = res
                 if k < len(objectives) - 1:
                     self.add_constr(f, "<=", res.objective + abs_tol, name=f"lex_phase{k + 1}")
         finally:
@@ -285,6 +293,17 @@ class LinearModel:
         if any(p["status"] != "optimal" for p in phases) and res.status == "optimal":
             res.status = "time_limit"
         return res
+
+
+def _fallback_to_previous(prev: Result, failed: Result, last_objective) -> Result:
+    """Solução da fase anterior, reavaliada no último objetivo (ver solve_lexicographic)."""
+    obj = prev.value(last_objective)
+    bound = failed.bound if failed.bound is not None and math.isfinite(failed.bound) else None
+    gap = None
+    if bound is not None and abs(obj) > 1e-9:
+        gap = abs(obj - bound) / abs(obj)
+    return Result(solver=prev.solver, status="time_limit", has_solution=True, objective=obj,
+                  bound=bound, gap=gap, runtime=0.0, nodes=failed.nodes, x=prev.x)
 
 
 # ======================================================================

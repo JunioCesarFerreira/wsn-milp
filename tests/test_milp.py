@@ -31,3 +31,27 @@ def test_lexicographic(solver):
     assert res.value(b) == pytest.approx(4, abs=1e-5)
     assert len(res.phases) == 2
     assert m.num_constrs == 1                              # linhas temporárias removidas
+
+
+def test_lexicographic_falls_back_when_a_later_phase_has_no_solution(monkeypatch):
+    m = LinearModel("lex_fallback")
+    a, b = m.add_var(ub=10), m.add_var(ub=10)
+    m.add_constr(a + b, ">=", 4)
+    real_solve = LinearModel.solve
+    calls = []
+
+    def fake_solve(self, objective, solver="highs", **kw):
+        calls.append(objective)
+        res = real_solve(self, objective, solver, **kw)
+        if len(calls) == 2:  # simula a fase 2 sem solução (tempo esgotado)
+            res.status, res.has_solution, res.objective, res.x = "time_limit", False, None, None
+            res.bound = 1.0
+        return res
+
+    monkeypatch.setattr(LinearModel, "solve", fake_solve)
+    res = m.solve_lexicographic([a + 0, b + 0], "highs")
+    assert res.has_solution and res.status == "time_limit"
+    assert res.value(a) == pytest.approx(0, abs=1e-5)
+    assert res.objective == pytest.approx(res.value(b))     # avaliado na última função
+    assert res.bound == 1.0
+    assert len(res.phases) == 2 and res.phases[1]["has_solution"] is False
