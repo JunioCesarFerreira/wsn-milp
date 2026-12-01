@@ -28,15 +28,25 @@ changelog.
     $g$-connectivity ($g$ node-disjoint paths: per-sensor flow with unit node
     capacities).
 - **Mobile: stronger relaxations that stay small.** v3 single-commodity
-  ([D-014](decisions.md#d-014)) wins by size, but its LP is weak. Options:
+  ([D-014](decisions.md#d-014)) wins by size, but its LP is weak. The c120/c240
+  synthetic instances, which Gurobi leaves 10–26% open in 300 s, are the test set.
+  Options:
   - cut-set inequalities on $y$ (every installed component must reach the sink);
   - per-entry flows restricted to arcs that can lie on a shortest path;
   - Benders or branch-and-Benders-cut on the flow, branching only on $y$.
 - **Mobile with binding capacity.** v3 does not apply there, and v2 is the best
   available. If calibrated instances make capacity bind
   (see "Capacity calibration" above), this becomes the bottleneck.
-- **Scalability study**. Generate instances by number of candidates, mobiles and $T$
-  to find where each solver/formulation pair stops being practical.
+- **Scalability study, continued.** A first grid
+  ([experiment](../experiments/2026-11-30-mobile-v3-scalability/README.md)) put
+  Gurobi's 300 s limit for v3 at about 60 candidates × 28 mobiles or 120 × 7. Still
+  to do: more seeds per size, varying $T$, and a capacitated grid with v2.
+- **MIP start for the mobile model.** A constructive heuristic (shortest-path tree
+  from the sink over the mobile entry points) would give HiGHS and SCIP a reasonable
+  incumbent on large instances. With 240 candidates, their best solutions are up to
+  46% (HiGHS) and 70% (SCIP) worse than Gurobi's.
+- **Lexicographic time budget.** Split the time limit between phases so that phase 2
+  always gets a share ([D-012](decisions.md#d-012)).
 
 ## Engineering
 

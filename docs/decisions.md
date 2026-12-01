@@ -129,6 +129,19 @@ for the current instance but not in general. Both models now accept
 comparable with earlier work. **Decision pending:** which one is the intended
 problem definition.
 
+Measured on 2026-11-30
+([experiment](../experiments/2026-11-30-mobile-v3-lexicographic/README.md)):
+
+- On `problem2`, both objectives give the same solution at T6 and T60, so earlier
+  results hold under either definition.
+- This is specific to the instance. On larger synthetic instances, the energy of the
+  best solution is worth up to 15 motes
+  ([scalability](../experiments/2026-11-30-mobile-v3-scalability/README.md)), and the
+  two objectives can disagree.
+- Lexicographic is faster when phase 1 is solved (Gurobi T60: 51 s vs 85 s). Under a
+  time limit it is fragile: if phase 1 does not finish, the returned solution has
+  arbitrary energy. Weighted degrades gracefully.
+
 <a id="d-013"></a>
 ### D-013: Target big-M is $B|\mathcal J|$ (accepted, 2026-11-30)
 

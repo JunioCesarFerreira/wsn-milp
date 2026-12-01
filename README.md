@@ -96,6 +96,8 @@ formulation.
 | 2026-01-06 | [Solver comparison](experiments/2026-01-06-solver-comparison/report.md) (mobile, pre-v1) | Only Gurobi solved the mobile instance (~172 s); not reproducible (no scripts kept) |
 | 2026-11-30 | [Mobile formulations v1 vs v2](experiments/2026-11-30-mobile-formulations/README.md) | Same optimum; v2 always gives a stronger bound and lets HiGHS solve small horizons, but Gurobi is faster with v1 there; the full horizon (T=60) is open for every solver in 300 s |
 | 2026-11-30 | [Mobile v3, entry aggregation](experiments/2026-11-30-mobile-v3-entry-aggregation/README.md) | v3 single-commodity solves T=60 to optimality (Gurobi, 85 s; optimum 23,088,319.27, 21 motes) and T=6 on all three solvers |
+| 2026-11-30 | [Mobile v3, lexicographic objective](experiments/2026-11-30-mobile-v3-lexicographic/README.md) | Same solution as weighted on `problem2` (21 motes at T=60); faster on Gurobi (51 s), but returns poor energy when phase 1 hits the time limit |
+| 2026-11-30 | [Mobile v3, scalability](experiments/2026-11-30-mobile-v3-scalability/README.md) | Gurobi solves up to 60 candidates × 28 mobiles or 120 × 7 in 300 s; 240 candidates stays open (gap 19–26%); HiGHS and SCIP solve none of the 9 instances. The weak LP bound, not model size, is the limit |
 
 ## License
 

@@ -1,0 +1,14 @@
+{
+    "model": "mobile",
+    "instances": ["instances/mobile/problem2.json"],
+    "solvers": ["gurobi", "highs", "scip"],
+    "time_limit": 300,
+    "mip_gap": 1e-4,
+    "threads": null,
+    "repeats": 1,
+    "common": {"variant": "v3", "entry_commodities": false, "objective": "lexicographic"},
+    "cases": [
+        {"label": "lex-T6",  "slot_stride": 10},
+        {"label": "lex-T60", "slot_stride": 1}
+    ]
+}

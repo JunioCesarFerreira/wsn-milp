@@ -1,0 +1,35 @@
+{
+    "model": "mobile",
+    "instances": [
+        "instances/mobile/synthetic/c60-m7-s1.json",
+        "instances/mobile/synthetic/c60-m14-s1.json",
+        "instances/mobile/synthetic/c60-m28-s1.json",
+        "instances/mobile/synthetic/c120-m7-s1.json",
+        "instances/mobile/synthetic/c120-m14-s1.json",
+        "instances/mobile/synthetic/c120-m28-s1.json",
+        "instances/mobile/synthetic/c240-m7-s1.json",
+        "instances/mobile/synthetic/c240-m14-s1.json",
+        "instances/mobile/synthetic/c240-m28-s1.json"
+    ],
+    "solvers": [
+        "gurobi",
+        "highs",
+        "scip"
+    ],
+    "time_limit": 300,
+    "mip_gap": 0.0001,
+    "threads": null,
+    "repeats": 1,
+    "common": {
+        "variant": "v3",
+        "entry_commodities": false,
+        "objective": "weighted",
+        "C0": 100
+    },
+    "cases": [
+        {
+            "label": "v3single-T60",
+            "slot_stride": 1
+        }
+    ]
+}
