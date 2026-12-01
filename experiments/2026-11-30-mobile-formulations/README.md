@@ -42,7 +42,9 @@ solvers usable?
 
 Objective and bound are in units of $10^6$ (weighted objective
 $10^6\cdot\#\text{motes}+\text{energy}$). "Motes" is the number of installed
-motes in the best solution found.
+motes in the best solution found. Gap is (best − bound) / best for every solver.
+SCIP's own gap divides by the bound instead; its values were recomputed on
+2026-12-01 in this README and in `results.csv`.
 
 ### Model size
 
@@ -58,13 +60,13 @@ motes in the best solution found.
 |---|---|---|---:|---:|---:|---:|
 | v1 | Gurobi | optimal | 16.232 | 16.232 | 0 | **22.9** |
 | v1 | HiGHS | time limit | 16.232 | 13.392 | 17.5% | 300 |
-| v1 | SCIP | time limit | 16.234 | 13.726 | 18.3% | 300 |
+| v1 | SCIP | time limit | 16.234 | 13.726 | 15.4% | 300 |
 | v2nocuts | Gurobi | optimal | 16.232 | 16.232 | 0 | 26.8 |
 | v2nocuts | HiGHS | **optimal** | 16.232 | 16.232 | <0.01% | 163.1 |
-| v2nocuts | SCIP | time limit | 16.232 | 14.966 | 8.5% | 300 |
+| v2nocuts | SCIP | time limit | 16.232 | 14.966 | 7.8% | 300 |
 | v2 | Gurobi | optimal | 16.232 | 16.232 | 0 | 48.0 |
 | v2 | HiGHS | **optimal** | 16.232 | 16.231 | <0.01% | 170.1 |
-| v2 | SCIP | time limit | 16.232 | 15.071 | 7.7% | 300 |
+| v2 | SCIP | time limit | 16.232 | 15.071 | 7.2% | 300 |
 
 ### T60 (full horizon), no run proved optimality
 
@@ -74,8 +76,8 @@ motes in the best solution found.
 | v2 | Gurobi | time limit | 23.118 | **20.601** | **10.9%** | 21 |
 | v1 | HiGHS | time limit | 25.939 | 17.028 | 34.4% | 24 |
 | v2 | HiGHS | time limit | 53.772 | 18.434 | 65.7% | 52 |
-| v1 | SCIP | time limit | 28.109 | 17.606 | 59.7% | 26 |
-| v2 | SCIP | time limit | 51.717 | 1.003 | n/a | 50 |
+| v1 | SCIP | time limit | 28.109 | 17.606 | 37.4% | 26 |
+| v2 | SCIP | time limit | 51.717 | 1.003 | 98.1% | 50 |
 
 The SCIP bound for v2 T60 is essentially the trivial one. SCIP did not finish
 processing the root node within 300 s on the 254k-row model.
@@ -88,7 +90,7 @@ processing the root node within 300 s on the 254k-row model.
    HiGHS 13.39 → 16.23 (closed), SCIP 13.73 → 15.07. T60: Gurobi 20.25 → 20.60,
    HiGHS 17.03 → 18.43.
 3. **v2 makes HiGHS usable on small horizons.** It solves T6 in about 165 s, while
-   v1 leaves a 17.5% gap. SCIP improves (gap 18% → 8%) but does not close T6 in
+   v1 leaves a 17.5% gap. SCIP improves (gap 15% → 7%) but does not close T6 in
    300 s.
 4. **On Gurobi, v1 is faster for T6** (23 s vs 48 s), even with 30× more binaries.
    Gurobi's presolve and cuts recover much of what v2 adds explicitly, and v2 is

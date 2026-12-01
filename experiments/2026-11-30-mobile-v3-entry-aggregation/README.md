@@ -30,7 +30,8 @@ python -m wsnmilp.experiment experiments/2026-11-30-mobile-v3-entry-aggregation/
 
 Objective and bound are in units of $10^6$. Rows marked † come from the
 [previous experiment](../2026-11-30-mobile-formulations/README.md) and are repeated
-here for comparison.
+here for comparison. Gap is (best − bound) / best for every solver; SCIP values were
+recomputed on 2026-12-01 (SCIP's own gap divides by the bound).
 
 ### Model size (T60)
 
@@ -44,9 +45,9 @@ here for comparison.
 
 | Case | Gurobi | HiGHS | SCIP |
 |---|---|---|---|
-| v1 † | optimal, 22.9 s | gap 17.5% | gap 18.3% |
-| v2 † | optimal, 48.0 s | optimal, 170.1 s | gap 7.7% |
-| v3 | gap 7.5% | gap 22.2% | gap 31.6% |
+| v1 † | optimal, 22.9 s | gap 17.5% | gap 15.4% |
+| v2 † | optimal, 48.0 s | optimal, 170.1 s | gap 7.2% |
+| v3 | gap 7.5% | gap 22.2% | gap 24.0% |
 | **v3single** | **optimal, 8.2 s** | **optimal, 147.2 s** | **optimal, 88.5 s** |
 
 ### T60 (full horizon)
@@ -60,9 +61,9 @@ here for comparison.
 | v1 † | HiGHS | time limit | 25.939 | 17.028 | 34.4% | 300 | 24 |
 | v3 | HiGHS | time limit | 26.114 | 18.268 | 30.0% | 300 | 24 |
 | v3single | HiGHS | time limit | **23.088** | 18.239 | 21.0% | 300 | 21 |
-| v1 † | SCIP | time limit | 28.109 | 17.606 | 59.7% | 300 | 26 |
-| v3 | SCIP | time limit | 24.624 | 18.170 | 35.5% | 300 | 22 |
-| v3single | SCIP | time limit | 23.187 | 19.572 | 18.5% | 300 | 21 |
+| v1 † | SCIP | time limit | 28.109 | 17.606 | 37.4% | 300 | 26 |
+| v3 | SCIP | time limit | 24.624 | 18.170 | 26.2% | 300 | 22 |
+| v3single | SCIP | time limit | 23.187 | 19.572 | 15.6% | 300 | 21 |
 
 ## Conclusions
 

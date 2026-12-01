@@ -55,3 +55,9 @@ def test_lexicographic_falls_back_when_a_later_phase_has_no_solution(monkeypatch
     assert res.objective == pytest.approx(res.value(b))     # avaliado na última função
     assert res.bound == 1.0
     assert len(res.phases) == 2 and res.phases[1]["has_solution"] is False
+
+
+def test_rel_gap_convention():
+    from wsnmilp.milp import rel_gap
+    assert rel_gap(100.0, 80.0) == pytest.approx(0.2)   # dividido pelo melhor, não pelo limitante
+    assert rel_gap(0.0, 0.0) == 0.0

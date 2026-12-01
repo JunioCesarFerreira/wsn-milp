@@ -295,13 +295,24 @@ class LinearModel:
         return res
 
 
+def rel_gap(objective: float, bound: float) -> float:
+    """
+    Gap relativo |melhor - limitante| / |melhor| (convenção de Gurobi e HiGHS).
+    O SCIP divide pelo menor dos dois valores; usamos esta função para que o gap
+    seja comparável entre solvers.
+    """
+    if not (math.isfinite(objective) and math.isfinite(bound)):
+        return math.inf
+    if abs(objective) < 1e-10:
+        return 0.0 if abs(bound) < 1e-10 else math.inf
+    return abs(objective - bound) / abs(objective)
+
+
 def _fallback_to_previous(prev: Result, failed: Result, last_objective) -> Result:
     """Solução da fase anterior, reavaliada no último objetivo (ver solve_lexicographic)."""
     obj = prev.value(last_objective)
     bound = failed.bound if failed.bound is not None and math.isfinite(failed.bound) else None
-    gap = None
-    if bound is not None and abs(obj) > 1e-9:
-        gap = abs(obj - bound) / abs(obj)
+    gap = rel_gap(obj, bound) if bound is not None else None
     return Result(solver=prev.solver, status="time_limit", has_solution=True, objective=obj,
                   bound=bound, gap=gap, runtime=0.0, nodes=failed.nodes, x=prev.x)
 
@@ -475,7 +486,8 @@ def _solve_scip(m: LinearModel, c, c0, *, time_limit, mip_gap, threads, verbose,
     return Result(
         solver="scip", status=smap.get(st, "other"), has_solution=has,
         objective=float(s.getObjVal()) if has else None,
-        bound=float(s.getDualbound()), gap=float(s.getGap()) if has else None,
+        bound=float(s.getDualbound()),
+        gap=rel_gap(float(s.getObjVal()), float(s.getDualbound())) if has else None,
         runtime=float(s.getSolvingTime()), nodes=int(s.getNNodes()),
         x=np.array([s.getVal(v) for v in xs]) if has else None,
     )
