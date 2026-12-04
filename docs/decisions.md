@@ -192,3 +192,14 @@ for v3 and off for v1/v2. The cuts are valid for v1/v2 too but were only evaluat
 on v3. The experiment configs written before this decision set `conn_cuts=false`
 explicitly, so they still reproduce their published results.
 
+
+<a id="d-016"></a>
+### D-016: Constructive heuristic as MIP start for the mobile model (accepted, 2026-12-04; default open)
+
+`mip_start=true` builds a solution with a greedy node-weighted Steiner tree,
+local search and iterated local search, completes it with an LP in which $y$ is
+fixed, and passes it to the solver
+([mobile.md](models/mobile.md#initial-solution-mip-start)). The heuristic evaluates
+candidate solutions exactly by shortest paths, which is valid when capacity cannot
+bind. It is off by default until the
+[experiment](../experiments/2026-12-04-mobile-v3-mip-start/README.md) is evaluated.

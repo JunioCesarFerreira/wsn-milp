@@ -42,6 +42,7 @@ CSV_FIELDS = [
     "model_integer_vars", "model_constrs", "model_nonzeros", "T", "n_slots", "build_s",
     "solver_version", "time_limit", "mip_gap_target", "threads", "params", "timestamp",
     "phases", "cuts", "cut_rounds", "lp_root", "lp_cuts", "cut_s", "cut_lp_s", "cut_sep_s",
+    "start_n", "start_energy", "start_obj", "start_s", "start_heur_s",
 ]
 PHASE_KEYS = ("status", "objective", "bound", "gap", "runtime_s")
 

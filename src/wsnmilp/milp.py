@@ -244,11 +244,21 @@ class LinearModel:
     def solve(self, objective, solver: str = "highs", *, time_limit: float | None = None,
               mip_gap: float | None = None, threads: int | None = None,
               verbose: bool = False, iis_path: str | None = None,
-              relax: bool = False) -> Result:
-        """Resolve o modelo; com relax=True, resolve a relaxação linear (todas contínuas)."""
+              relax: bool = False, start: np.ndarray | None = None) -> Result:
+        """
+        Resolve o modelo; com relax=True, resolve a relaxação linear (todas contínuas).
+        ``start``: solução inicial completa (um valor por variável), entregue ao solver
+        como MIP start; o solver a verifica e a descarta se for inviável.
+        """
         c, c0 = self.objective_vector(objective)
+        if start is not None:
+            start = np.asarray(start, dtype=float)
+            if start.shape != (self.num_vars,):
+                raise ValueError(f"start deve ter {self.num_vars} valores, tem {start.shape}")
+            if relax:
+                start = None
         opts = dict(time_limit=time_limit, mip_gap=mip_gap, threads=threads,
-                    verbose=verbose, iis_path=iis_path)
+                    verbose=verbose, iis_path=iis_path, start=start)
         backends = {"gurobi": _solve_gurobi, "highs": _solve_highs, "scip": _solve_scip}
         if solver not in backends:
             raise ValueError(f"Solver desconhecido: {solver!r}. Opções: {SOLVERS}")
@@ -260,8 +270,23 @@ class LinearModel:
         finally:
             self.vtype = saved
 
+    def solve_fixed(self, objective, fixed: dict, solver: str = "highs", **kw) -> Result:
+        """
+        Resolve a relaxação linear com as variáveis de ``fixed`` (Var -> valor) fixadas.
+        Usado para completar uma solução heurística: fixado y, o resto de v2/v3 é
+        contínuo e o LP dá o melhor roteamento para aquele y.
+        """
+        saved_lb, saved_ub = list(self.lb), list(self.ub)
+        try:
+            for v, val in fixed.items():
+                self.lb[v.idx] = self.ub[v.idx] = float(val)
+            return self.solve(objective, solver, relax=True, **kw)
+        finally:
+            self.lb, self.ub = saved_lb, saved_ub
+
     def solve_lexicographic(self, objectives: list, solver: str = "highs", *,
                             time_limit: float | None = None, abs_tol: float = 1e-6,
+                            start: np.ndarray | None = None, chain_starts: bool = False,
                             **kw) -> Result:
         """
         Otimização lexicográfica genérica: resolve min f_1; fixa f_1 <= f_1* + tol;
@@ -274,13 +299,17 @@ class LinearModel:
         tempo), devolve a solução da fase anterior, que satisfaz todas as
         restrições, com o objetivo avaliado na última função e o limitante da
         fase que falhou (válido: o teto imposto contém a solução lexicográfica).
+
+        ``start`` é a solução inicial da fase 1. Com ``chain_starts``, cada fase
+        seguinte recebe a solução da anterior, que é viável por construção.
         """
         n_rows = self.num_constrs
         phases, total, res, prev = [], 0.0, None, None
         try:
             for k, f in enumerate(objectives):
                 tl = None if time_limit is None else max(1.0, time_limit - total)
-                res = self.solve(f, solver, time_limit=tl, **kw)
+                st = start if k == 0 else (prev.x if chain_starts and prev else None)
+                res = self.solve(f, solver, time_limit=tl, start=st, **kw)
                 total += res.runtime
                 phases.append({"phase": k + 1, **{kk: vv for kk, vv in res.summary().items()
                                                    if kk != "phases"}})
@@ -335,7 +364,8 @@ def _sense_of(lo: float, hi: float) -> str:
     return "range"
 
 
-def _solve_gurobi(m: LinearModel, c, c0, *, time_limit, mip_gap, threads, verbose, iis_path):
+def _solve_gurobi(m: LinearModel, c, c0, *, time_limit, mip_gap, threads, verbose, iis_path,
+                  start=None):
     try:
         import gurobipy as gp
         from gurobipy import GRB
@@ -368,6 +398,8 @@ def _solve_gurobi(m: LinearModel, c, c0, *, time_limit, mip_gap, threads, verbos
         g.Params.MIPGap = mip_gap
     if threads is not None:
         g.Params.Threads = threads
+    if start is not None:
+        g.setAttr("Start", xs, start.tolist())
     g.optimize()
 
     smap = {GRB.OPTIMAL: "optimal", GRB.TIME_LIMIT: "time_limit", GRB.INFEASIBLE: "infeasible",
@@ -398,7 +430,8 @@ def _solve_gurobi(m: LinearModel, c, c0, *, time_limit, mip_gap, threads, verbos
     )
 
 
-def _solve_highs(m: LinearModel, c, c0, *, time_limit, mip_gap, threads, verbose, iis_path):
+def _solve_highs(m: LinearModel, c, c0, *, time_limit, mip_gap, threads, verbose, iis_path,
+                 start=None):
     try:
         import highspy
     except ImportError as e:
@@ -432,6 +465,11 @@ def _solve_highs(m: LinearModel, c, c0, *, time_limit, mip_gap, threads, verbose
         h.setOptionValue("mip_rel_gap", float(mip_gap))
     if threads is not None:
         h.setOptionValue("threads", int(threads))
+    if start is not None:
+        sol = highspy.HighsSolution()
+        sol.col_value = start.tolist()
+        sol.value_valid = True
+        h.setSolution(sol)
 
     t0 = time.perf_counter()
     h.run()
@@ -455,7 +493,8 @@ def _solve_highs(m: LinearModel, c, c0, *, time_limit, mip_gap, threads, verbose
     )
 
 
-def _solve_scip(m: LinearModel, c, c0, *, time_limit, mip_gap, threads, verbose, iis_path):
+def _solve_scip(m: LinearModel, c, c0, *, time_limit, mip_gap, threads, verbose, iis_path,
+                start=None):
     try:
         from pyscipopt import Model, quicksum
     except ImportError as e:
@@ -482,6 +521,12 @@ def _solve_scip(m: LinearModel, c, c0, *, time_limit, mip_gap, threads, verbose,
         s.setParam("limits/time", float(time_limit))
     if mip_gap is not None:
         s.setParam("limits/gap", float(mip_gap))
+    if start is not None:
+        sol = s.createSol()
+        for v, val in zip(xs, start.tolist()):
+            if val != 0.0:
+                s.setSolVal(sol, v, val)
+        s.addSol(sol, free=True)
     s.optimize()
 
     st = s.getStatus()

@@ -38,6 +38,7 @@ from ..instance import SINK, Instance, mob_id
 from ..milp import BINARY, LinearModel, Result, lin_sum
 from ..trajectories import make_mobile_trajectory_fn
 from .connectivity import add_connectivity_cuts
+from .heuristic import mobile_start
 
 VARIANTS = ("v1", "v2", "v3")
 OBJECTIVES = ("weighted", "lexicographic")
@@ -59,6 +60,10 @@ class MobileParams:
                                    # None = automático: ligados na v3, desligados na v1/v2 (D-015)
     cut_rounds: int = 30          # máximo de rodadas do laço de cortes
     cut_lp: str = "y"             # LP da separação: 'y' (reduzido, rápido) ou 'full'
+    mip_start: bool = False       # solução inicial da heurística construtiva (heuristic.py)
+    start_restarts: int = 20      # reinícios do guloso (o primeiro é determinístico)
+    start_ils: int = 1000         # iterações da busca local iterada
+    start_time: float = 30.0      # teto de tempo da heurística (s); também <= 10% do limite
 
     def validate(self):
         if self.variant not in VARIANTS:
@@ -97,6 +102,7 @@ class MobileModel:
     r_mobile: object = None         # (name, t) -> np.ndarray
     demand: dict = field(default_factory=dict)  # (name, t) -> b_mt
     cut_stats: dict = field(default_factory=dict)  # estatísticas do laço de cortes (se usado)
+    start_stats: dict = field(default_factory=dict)  # estatísticas da heurística (se usada)
 
     # ---------------------------------------------------------------
     def objective(self):
@@ -107,25 +113,38 @@ class MobileModel:
     def solve(self, solver: str = "highs", **kw) -> Result:
         """
         Resolve o modelo. Com ``conn_cuts``, roda antes o laço de cortes de
-        conectividade (uma única vez por modelo); o tempo do laço sai do limite de
-        tempo do MIP e é somado ao runtime do resultado.
+        conectividade (uma única vez por modelo); com ``mip_start``, roda a
+        heurística construtiva e entrega a solução ao solver. O tempo dessas
+        etapas sai do limite de tempo do MIP e é somado ao runtime do resultado.
         """
         obj = self.objective()
-        cut_s = 0.0
+        pre_s = 0.0
         if self.params.conn_cuts and not self.cut_stats:
             lp_obj = obj[0] if isinstance(obj, list) else obj
             self.cut_stats = add_connectivity_cuts(self, solver, lp_obj,
                                                    lp=self.params.cut_lp,
                                                    max_rounds=self.params.cut_rounds,
                                                    time_limit=kw.get("time_limit"))
-            cut_s = self.cut_stats["cut_s"]
+            pre_s += self.cut_stats["cut_s"]
             if kw.get("time_limit") is not None:
-                kw["time_limit"] = max(1.0, kw["time_limit"] - cut_s)
+                kw["time_limit"] = max(1.0, kw["time_limit"] - self.cut_stats["cut_s"])
+        start = None
+        if self.params.mip_start:
+            tl = kw.get("time_limit")
+            budget = self.params.start_time if tl is None else min(self.params.start_time,
+                                                                     0.1 * tl)
+            start, self.start_stats = mobile_start(
+                self, restarts=self.params.start_restarts, ils_iters=self.params.start_ils,
+                time_limit=budget)
+            pre_s += self.start_stats["start_s"]
+            if tl is not None:
+                kw["time_limit"] = max(1.0, tl - self.start_stats["start_s"])
         if isinstance(obj, list):
-            res = self.model.solve_lexicographic(obj, solver, **kw)
+            res = self.model.solve_lexicographic(obj, solver, start=start,
+                                                 chain_starts=self.params.mip_start, **kw)
         else:
-            res = self.model.solve(obj, solver, **kw)
-        res.runtime += cut_s
+            res = self.model.solve(obj, solver, start=start, **kw)
+        res.runtime += pre_s
         return res
 
     def flows(self, res: Result, eps: float = 1e-6) -> dict:

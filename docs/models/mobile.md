@@ -296,6 +296,58 @@ mote count stays well below the integer optimum on `problem2` (15.6 against 21).
 LP spreads $y\approx 0.5$ over alternative nodes, the integrality gap of set
 covering. The solver's own general cuts handle that part.
 
+## Initial solution (MIP start)
+
+`mip_start=true` runs a constructive heuristic
+([`heuristic.py`](../../src/wsnmilp/models/heuristic.py)) before the MIP and hands
+its solution to the solver as a MIP start. All three backends accept a start
+(Gurobi `Start`, HiGHS `setSolution`, SCIP `addSol`); each checks it and discards
+it if it is infeasible.
+
+**What a feasible $y$ is.** A set $Y$ of installed candidates is feasible when, for
+every pair $(m,t)$ with $s\notin\mathcal N_m(t)$, some node of $S_{mt}\cap Y$ has a
+path through $Y$ to the sink. When capacity cannot bind, the optimal routing for a
+fixed $Y$ is a shortest path from each entry node, so the objective of $Y$ can be
+computed exactly with one Dijkstra from the sink. No LP is needed to compare
+candidate solutions.
+
+**Steps.**
+
+1. **Greedy tree** (node-weighted Steiner). Start from the sink. At each step, a
+   0-1 breadth-first search from the current tree gives, for every candidate $j$,
+   the path to the tree with the fewest new nodes. Install the path that maximises
+   (sets $S_{mt}$ not yet served that it serves) / (new nodes). The sets are
+   bitsets.
+2. **Local search.** Remove nodes while the solution stays feasible and the
+   objective improves. With the weighted objective, also add nodes next to the
+   network when the energy saved exceeds $w$.
+3. **Restarts** (`start_restarts`, default 20). Restarts after the first perturb
+   the greedy scores at random.
+4. **Iterated local search** (`start_ils`, default 1000 iterations). Remove 1 to 3
+   random nodes from the best solution, keep what is still connected to the sink,
+   repair with the greedy, apply the local search, and accept if the objective
+   improves.
+
+The comparison uses the model's objective: $w|Y|+E(Y)$ when weighted, $(|Y|,E(Y))$
+when lexicographic. The heuristic is deterministic (fixed seed, ordered
+iteration).
+
+**Completing the start.** The solver needs a value for every variable. With $y$
+fixed, the rest of v2 and v3 is continuous, so `LinearModel.solve_fixed` solves the
+LP with $y$ fixed (with HiGHS) and gets the best routing for that $y$. In v1 the
+arc binaries are then set to $z=1$ where there is flow. If capacity binds and the
+LP is infeasible, no start is given and a warning is logged.
+
+**Time.** The heuristic stops after `start_time` seconds (default 30) or 10% of the
+time limit, whichever is smaller. Like the cut loop, its time counts against the
+limit and is included in `runtime_s`. The statistics are reported in
+`summary.json` and `results.csv`: `start_n`, `start_energy`, `start_obj`,
+`start_s`, `start_heur_s`.
+
+**Lexicographic objective.** With `mip_start=true`, phase 1 receives the heuristic
+solution, and each later phase receives the solution of the previous phase, which
+is feasible by construction.
+
 ## Which version to use
 
 From the [v1/v2 experiment](../../experiments/2026-11-30-mobile-formulations/README.md)
@@ -327,6 +379,9 @@ $w$ deliberately ([D-012](../decisions.md#d-012)).
 
 ## Changelog
 
+- **MIP start** (2026-12-04): `mip_start=true` builds an initial solution with a
+  greedy Steiner tree plus iterated local search and passes it to the solver. Off
+  by default ([D-016](../decisions.md#d-016)).
 - **Connectivity cuts** (2026-12-04): `conn_cuts=true` separates the cuts
   $\sum_{j\in C}y_j\ge 1$ at the root and adds them to the model. On by default for
   v3 since the same day ([D-015](../decisions.md#d-015)).
