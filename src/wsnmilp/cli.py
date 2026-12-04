@@ -41,7 +41,10 @@ def parse_overrides(params_cls, items: list[str] | None):
         if k not in fields:
             raise SystemExit(f"Parâmetro desconhecido {k!r}. Opções: {sorted(fields)}")
         default = fields[k].default
-        if isinstance(default, bool):
+        if default is None and "bool" in str(fields[k].type):
+            kwargs[k] = None if v.lower() in ("none", "auto") else \
+                v.lower() in ("1", "true", "yes", "sim")
+        elif isinstance(default, bool):
             kwargs[k] = v.lower() in ("1", "true", "yes", "sim")
         elif isinstance(default, int) or (default is None and v.lstrip("-").isdigit()):
             kwargs[k] = int(v)
@@ -79,7 +82,7 @@ def run_case(model: str, instance_path: str | Path, params, *, solver: str = "hi
         "model": model,
         "instance": inst.name,
         "instance_path": str(instance_path),
-        "params": dataclasses.asdict(params),
+        "params": dataclasses.asdict(mm.params),
         "solver": solver,
         "solver_version": solver_version(solver),
         "time_limit": time_limit,

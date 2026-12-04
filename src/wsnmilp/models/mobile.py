@@ -29,7 +29,7 @@ Formulações (ver docs/models/mobile.md):
 from __future__ import annotations
 
 import heapq
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 
 import numpy as np
 
@@ -55,7 +55,8 @@ class MobileParams:
     slot_stride: int = 1          # usa apenas t = 1, 1+k, 1+2k, ... (amostragem temporal)
     cover_cuts: bool = True       # (v2, v3) cortes de cobertura
     entry_commodities: bool = False  # (v3) True: um fluxo por nó de entrada (maior, LP mais forte)
-    conn_cuts: bool = False       # cortes de conectividade separados no nó raiz (connectivity.py)
+    conn_cuts: bool | None = None  # cortes de conectividade no nó raiz (connectivity.py);
+                                   # None = automático: ligados na v3, desligados na v1/v2 (D-015)
     cut_rounds: int = 30          # máximo de rodadas do laço de cortes
     cut_lp: str = "y"             # LP da separação: 'y' (reduzido, rápido) ou 'full'
 
@@ -68,6 +69,13 @@ class MobileParams:
             raise ValueError("slot_stride >= 1")
         if self.cut_lp not in ("y", "full"):
             raise ValueError("cut_lp deve ser 'y' ou 'full'")
+
+    def resolved(self) -> "MobileParams":
+        """Cópia com os valores automáticos (None) resolvidos para a variante."""
+        q = replace(self)
+        if q.conn_cuts is None:
+            q.conn_cuts = q.variant == "v3"
+        return q
 
 
 @dataclass
@@ -198,7 +206,7 @@ def horizon(inst: Instance, p: MobileParams) -> int:
 
 
 def build_mobile(inst: Instance, p: MobileParams | None = None) -> MobileModel:
-    p = p or MobileParams()
+    p = (p or MobileParams()).resolved()
     p.validate()
     if not inst.mobiles:
         raise ValueError("Instância sem motes móveis: o modelo mobile não se aplica.")

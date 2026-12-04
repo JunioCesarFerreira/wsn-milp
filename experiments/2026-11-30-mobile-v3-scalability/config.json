@@ -24,7 +24,8 @@
         "variant": "v3",
         "entry_commodities": false,
         "objective": "weighted",
-        "C0": 100
+        "C0": 100,
+        "conn_cuts": false
     },
     "cases": [
         {

@@ -238,7 +238,8 @@ rebuilt as mobile → entry from $u$, then a shortest path in the installed netw
 ## Connectivity cuts
 
 `conn_cuts=true` adds valid inequalities on $y$ before the MIP is solved. They are
-valid for every version, and are meant for v3.
+valid for every version, and are meant for v3. The default, `conn_cuts=None`, turns
+them on for v3 and off for v1/v2 ([D-015](../decisions.md#d-015)).
 
 **Why v3 needs them.** In the single-commodity v3, $g_{ab}\le U\,y_a$ with
 $U=\sum_k U_k$ (420 on `problem2` T60). A relay node then costs the LP only
@@ -302,7 +303,7 @@ and the [v3 experiment](../../experiments/2026-11-30-mobile-v3-entry-aggregation
 (300 s limit):
 
 - **Capacity cannot bind** (checked by the v3 builder): use **v3** with its default
-  single commodity and **`conn_cuts=true`**.
+  single commodity and the connectivity cuts (on by default for v3).
   - Without cuts, v3 solves `problem2` T60 to optimality on Gurobi in about 85 s,
     and T6 on all three solvers (Gurobi 8 s, SCIP 89 s, HiGHS 147 s). No other
     version closes T60, and no other version lets SCIP solve T6.
@@ -327,8 +328,8 @@ $w$ deliberately ([D-012](../decisions.md#d-012)).
 ## Changelog
 
 - **Connectivity cuts** (2026-12-04): `conn_cuts=true` separates the cuts
-  $\sum_{j\in C}y_j\ge 1$ at the root and adds them to the model. They are off by
-  default ([D-015](../decisions.md#d-015)).
+  $\sum_{j\in C}y_j\ge 1$ at the root and adds them to the model. On by default for
+  v3 since the same day ([D-015](../decisions.md#d-015)).
 - **v3** (2026-11-30): fixed network represented once, with flow aggregated by entry
   node, for the regime where capacity cannot bind. The default is a single
   aggregated commodity; `entry_commodities=true` splits the flow per entry node.

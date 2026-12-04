@@ -6,7 +6,7 @@
     "mip_gap": 1e-4,
     "threads": null,
     "repeats": 1,
-    "common": {"objective": "weighted", "variant": "v3"},
+    "common": {"objective": "weighted", "variant": "v3", "conn_cuts": false},
     "cases": [
         {"label": "v3-T6",       "slot_stride": 10, "entry_commodities": true},
         {"label": "v3single-T6", "slot_stride": 10, "entry_commodities": false},

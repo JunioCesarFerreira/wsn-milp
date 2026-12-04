@@ -169,7 +169,7 @@ The earlier roadmap idea of aggregating identical time slots was dropped: 58 of 
 slot.
 
 <a id="d-015"></a>
-### D-015: Connectivity cuts for the mobile model (accepted, 2026-12-04; default open)
+### D-015: Connectivity cuts for the mobile model (accepted, 2026-12-04; on by default for v3)
 
 Every set of candidates that separates a mobile's neighbourhood $S_{mt}$ from the
 sink must contain an installed node. These cuts are separated by max-flow in a root
@@ -187,6 +187,8 @@ entirely in the mote count.
   every instance, often by half.
 - **Cost:** the loop takes at most 24 s.
 
-**Pending:** whether `conn_cuts=true` becomes the default for v3. It is off by
-default for now so that earlier experiment configs keep their meaning.
+**Default (decided 2026-12-04):** `conn_cuts` defaults to `None`, which means on
+for v3 and off for v1/v2. The cuts are valid for v1/v2 too but were only evaluated
+on v3. The experiment configs written before this decision set `conn_cuts=false`
+explicitly, so they still reproduce their published results.
 

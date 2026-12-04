@@ -126,7 +126,7 @@ after the cuts. With `cut_lp=full`, it is the full relaxation, in units of $10^6
 
 ## Next steps
 
-- Make `conn_cuts=true` the default for v3 ([D-015](../../docs/decisions.md#d-015)).
+- Make `conn_cuts=true` the default for v3 ([D-015](../../docs/decisions.md#d-015)). Done: on by default for v3.
 - Allow more rounds on large instances, for example by stopping on stall only.
 - A MIP start from a constructive heuristic, for the large instances
   ([roadmap](../../docs/roadmap.md)).
