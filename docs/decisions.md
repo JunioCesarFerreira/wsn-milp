@@ -167,3 +167,26 @@ with a single aggregated flow by default.
 The earlier roadmap idea of aggregating identical time slots was dropped: 58 of the
 60 slots of `problem2` have distinct neighbourhoods, and link costs differ in every
 slot.
+
+<a id="d-015"></a>
+### D-015: Connectivity cuts for the mobile model (accepted, 2026-12-04; default open)
+
+Every set of candidates that separates a mobile's neighbourhood $S_{mt}$ from the
+sink must contain an installed node. These cuts are separated by max-flow in a root
+loop and added as ordinary rows, so all three backends use them
+([mobile.md](models/mobile.md#connectivity-cuts)). The loop separates on a reduced
+LP in $y$ (`cut_lp=y`) by default. That LP is cheap, and the LP gap of v3 is
+entirely in the mote count.
+
+[Experiment](../experiments/2026-12-04-mobile-v3-connectivity-cuts/README.md) on
+`problem2` and 9 synthetic instances, 300 s:
+
+- **Gurobi:** 7 of 10 instances solved instead of 6, and 1.3–6.7× faster on the
+  instances it already solved.
+- **HiGHS and SCIP:** each solves its first synthetic instance, and the gap falls on
+  every instance, often by half.
+- **Cost:** the loop takes at most 24 s.
+
+**Pending:** whether `conn_cuts=true` becomes the default for v3. It is off by
+default for now so that earlier experiment configs keep their meaning.
+

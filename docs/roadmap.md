@@ -27,12 +27,14 @@ changelog.
   - if robustness is the goal, replace the minimum-degree constraint by true
     $g$-connectivity ($g$ node-disjoint paths: per-sensor flow with unit node
     capacities).
-- **Mobile: stronger relaxations that stay small.** v3 single-commodity
-  ([D-014](decisions.md#d-014)) wins by size, but its LP is weak. The c120/c240
-  synthetic instances, which Gurobi leaves 10–26% open in 300 s, are the test set.
-  Options:
-  - cut-set inequalities on $y$ (every installed component must reach the sink);
-  - per-entry flows restricted to arcs that can lie on a shortest path;
+- **Mobile: stronger relaxations that stay small.** Connectivity cuts are done
+  ([D-015](decisions.md#d-015)). The 240-candidate instances are still 14–20% open
+  on Gurobi in 300 s. Options:
+  - more cut rounds on large instances, or separation inside the tree (needs
+    solver callbacks, outside the solver-agnostic layer);
+  - the remaining gap is mostly set covering, where LP $y\approx0.5$. Possible
+    remedies are odd-cycle / {0,½}-cuts on the coverage rows, or branching
+    priorities on $y$;
   - Benders or branch-and-Benders-cut on the flow, branching only on $y$.
 - **Mobile with binding capacity.** v3 does not apply there, and v2 is the best
   available. If calibrated instances make capacity bind
