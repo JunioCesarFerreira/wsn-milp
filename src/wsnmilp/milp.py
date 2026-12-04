@@ -243,17 +243,22 @@ class LinearModel:
     # ---------------- resolução ----------------
     def solve(self, objective, solver: str = "highs", *, time_limit: float | None = None,
               mip_gap: float | None = None, threads: int | None = None,
-              verbose: bool = False, iis_path: str | None = None) -> Result:
+              verbose: bool = False, iis_path: str | None = None,
+              relax: bool = False) -> Result:
+        """Resolve o modelo; com relax=True, resolve a relaxação linear (todas contínuas)."""
         c, c0 = self.objective_vector(objective)
         opts = dict(time_limit=time_limit, mip_gap=mip_gap, threads=threads,
                     verbose=verbose, iis_path=iis_path)
-        if solver == "gurobi":
-            return _solve_gurobi(self, c, c0, **opts)
-        if solver == "highs":
-            return _solve_highs(self, c, c0, **opts)
-        if solver == "scip":
-            return _solve_scip(self, c, c0, **opts)
-        raise ValueError(f"Solver desconhecido: {solver!r}. Opções: {SOLVERS}")
+        backends = {"gurobi": _solve_gurobi, "highs": _solve_highs, "scip": _solve_scip}
+        if solver not in backends:
+            raise ValueError(f"Solver desconhecido: {solver!r}. Opções: {SOLVERS}")
+        saved = self.vtype
+        if relax:
+            self.vtype = [CONTINUOUS] * len(saved)
+        try:
+            return backends[solver](self, c, c0, **opts)
+        finally:
+            self.vtype = saved
 
     def solve_lexicographic(self, objectives: list, solver: str = "highs", *,
                             time_limit: float | None = None, abs_tol: float = 1e-6,

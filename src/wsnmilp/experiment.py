@@ -15,7 +15,7 @@ Formato do config.json:
   "time_limit": 600, "mip_gap": 1e-4, "threads": null, "repeats": 1,
   "common": {"slot_stride": 10},                        # parâmetros comuns
   "cases": [{"label": "v1", "variant": "v1"},           # cada caso sobrescreve 'common'
-            {"label": "v2", "variant": "v2"}]
+            {"label": "v2", "variant": "v2", "solvers": ["gurobi"]}]   # 'solvers' restringe o caso
 }
 
 Uso:
@@ -41,7 +41,7 @@ CSV_FIELDS = [
     "gap", "runtime_s", "nodes", "n_installed", "energy", "link_cost", "model_vars",
     "model_integer_vars", "model_constrs", "model_nonzeros", "T", "n_slots", "build_s",
     "solver_version", "time_limit", "mip_gap_target", "threads", "params", "timestamp",
-    "phases",
+    "phases", "cuts", "cut_rounds", "lp_root", "lp_cuts", "cut_s", "cut_lp_s", "cut_sep_s",
 ]
 PHASE_KEYS = ("status", "objective", "bound", "gap", "runtime_s")
 
@@ -92,7 +92,7 @@ def run_grid(config_path: Path, only_solver: str | None = None) -> Path:
             w.writeheader()
         for inst_rel, case, solver, rep in itertools.product(
                 cfg["instances"], cfg["cases"], solvers, range(cfg.get("repeats", 1))):
-            if solver not in avail:
+            if solver not in avail or solver not in case.get("solvers", [solver]):
                 continue
             label = case.get("label") or json.dumps(case, sort_keys=True)
             inst_name = Path(inst_rel).stem
@@ -100,7 +100,8 @@ def run_grid(config_path: Path, only_solver: str | None = None) -> Path:
             if key in done:
                 log.info("já executado, pulando: %s", key)
                 continue
-            overrides = {**cfg.get("common", {}), **{k: v for k, v in case.items() if k != "label"}}
+            overrides = {**cfg.get("common", {}),
+                         **{k: v for k, v in case.items() if k not in ("label", "solvers")}}
             params = parse_overrides(params_cls, [f"{k}={v}" for k, v in overrides.items()])
             out_dir = exp_dir / "runs" / f"{inst_name}__{label}__{solver}__r{rep}"
             log.info("executando: %s", key)

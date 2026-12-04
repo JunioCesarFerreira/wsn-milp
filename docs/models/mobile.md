@@ -235,6 +235,66 @@ rebuilt as mobile → entry from $u$, then a shortest path in the installed netw
 | binaries | 18,712 | 60 | 60 | 60 |
 | constraints | 57,319 | 254,342 | 55,322 | 3,779 |
 
+## Connectivity cuts
+
+`conn_cuts=true` adds valid inequalities on $y$ before the MIP is solved. They are
+valid for every version, and are meant for v3.
+
+**Why v3 needs them.** In the single-commodity v3, $g_{ab}\le U\,y_a$ with
+$U=\sum_k U_k$ (420 on `problem2` T60). A relay node then costs the LP only
+$g_{ab}/U$, so the relaxation installs the coverage nodes fractionally and almost
+nothing to connect them. On `problem2` T60 the energy part of the LP solution is
+already above the optimal energy. The whole gap is in the number of motes: the LP
+gives 13.1 against 21.
+
+**Inequalities.** For a pair $(m,t)$ with $s\notin\mathcal N_m(t)$, let
+$S_{mt}=\mathcal N_m(t)\cap\mathcal J$. The data of $m$ at $t$ enters the fixed network
+in $S_{mt}$ and must reach the sink through installed nodes. So every set
+$C\subseteq\mathcal J$ that separates $S_{mt}$ from $s$ in the fixed network (every
+path from $S_{mt}$ to $s$ visits $C$) must contain an installed node:
+
+$$
+\sum_{j\in C} y_j \ \ge\ 1 .
+$$
+
+$C=S_{mt}$ is the coverage cut already present in v2/v3. There are exponentially
+many of these inequalities.
+
+**Separation** ([`connectivity.py`](../../src/wsnmilp/models/connectivity.py)). Given
+$y^*$, the routine:
+
+1. computes, for each distinct set $S_{mt}$, a maximum flow from $S_{mt}$ to $s$ in
+   the fixed network with node capacities $y^*_j$ (node splitting);
+2. when that flow is below 1, reads a violated $C$ from the minimum cut, taking both
+   extreme minimum cuts (closest to $S_{mt}$ and closest to $s$).
+
+The loop runs before the MIP:
+
+1. solve an LP;
+2. separate;
+3. add the violated cuts and repeat, until none is violated, 30 rounds have run, or
+   the LP value stalls (less than 0.01% over 3 rounds).
+
+The cuts then become ordinary rows of the MIP, so all three backends use them. The
+LP of the loop is chosen with `cut_lp`:
+
+- `y` (default): a reduced LP in $y$ only, $\min\sum_j y_j$ subject to coverage and
+  the cuts found so far. It has $|\mathcal J|$ variables and solves in milliseconds.
+  It targets the mote-count part of the gap, which is where the gap is.
+- `full`: the relaxation of the full model with its objective, re-solved from
+  scratch each round. It is much slower on large instances; on `c240-m28` the LPs
+  take 92 of the 117 s of the loop.
+
+The time spent in the loop counts against the time limit and is included in
+`runtime_s`. The statistics are reported in `summary.json` and `results.csv`:
+`cuts`, `cut_rounds`, `lp_root`, `lp_cuts`, `cut_s`, `cut_lp_s`, `cut_sep_s`. With
+`cut_lp=y`, `lp_root` and `lp_cuts` are bounds on the number of motes.
+
+**What they do not fix.** Even with every connectivity cut, the LP bound on the
+mote count stays well below the integer optimum on `problem2` (15.6 against 21). The
+LP spreads $y\approx 0.5$ over alternative nodes, the integrality gap of set
+covering. The solver's own general cuts handle that part.
+
 ## Which version to use
 
 From the [v1/v2 experiment](../../experiments/2026-11-30-mobile-formulations/README.md)

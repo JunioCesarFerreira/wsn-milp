@@ -37,6 +37,7 @@ from ..geometry import capacity, dist, energy_cost, in_comm_range
 from ..instance import SINK, Instance, mob_id
 from ..milp import BINARY, LinearModel, Result, lin_sum
 from ..trajectories import make_mobile_trajectory_fn
+from .connectivity import add_connectivity_cuts
 
 VARIANTS = ("v1", "v2", "v3")
 OBJECTIVES = ("weighted", "lexicographic")
@@ -54,6 +55,9 @@ class MobileParams:
     slot_stride: int = 1          # usa apenas t = 1, 1+k, 1+2k, ... (amostragem temporal)
     cover_cuts: bool = True       # (v2, v3) cortes de cobertura
     entry_commodities: bool = False  # (v3) True: um fluxo por nó de entrada (maior, LP mais forte)
+    conn_cuts: bool = False       # cortes de conectividade separados no nó raiz (connectivity.py)
+    cut_rounds: int = 30          # máximo de rodadas do laço de cortes
+    cut_lp: str = "y"             # LP da separação: 'y' (reduzido, rápido) ou 'full'
 
     def validate(self):
         if self.variant not in VARIANTS:
@@ -62,6 +66,8 @@ class MobileParams:
             raise ValueError(f"objective deve ser um de {OBJECTIVES}")
         if self.slot_stride < 1:
             raise ValueError("slot_stride >= 1")
+        if self.cut_lp not in ("y", "full"):
+            raise ValueError("cut_lp deve ser 'y' ou 'full'")
 
 
 @dataclass
@@ -82,6 +88,7 @@ class MobileModel:
     obj_energy: object = None
     r_mobile: object = None         # (name, t) -> np.ndarray
     demand: dict = field(default_factory=dict)  # (name, t) -> b_mt
+    cut_stats: dict = field(default_factory=dict)  # estatísticas do laço de cortes (se usado)
 
     # ---------------------------------------------------------------
     def objective(self):
@@ -90,10 +97,28 @@ class MobileModel:
         return [self.obj_install, self.obj_energy]
 
     def solve(self, solver: str = "highs", **kw) -> Result:
+        """
+        Resolve o modelo. Com ``conn_cuts``, roda antes o laço de cortes de
+        conectividade (uma única vez por modelo); o tempo do laço sai do limite de
+        tempo do MIP e é somado ao runtime do resultado.
+        """
         obj = self.objective()
+        cut_s = 0.0
+        if self.params.conn_cuts and not self.cut_stats:
+            lp_obj = obj[0] if isinstance(obj, list) else obj
+            self.cut_stats = add_connectivity_cuts(self, solver, lp_obj,
+                                                   lp=self.params.cut_lp,
+                                                   max_rounds=self.params.cut_rounds,
+                                                   time_limit=kw.get("time_limit"))
+            cut_s = self.cut_stats["cut_s"]
+            if kw.get("time_limit") is not None:
+                kw["time_limit"] = max(1.0, kw["time_limit"] - cut_s)
         if isinstance(obj, list):
-            return self.model.solve_lexicographic(obj, solver, **kw)
-        return self.model.solve(obj, solver, **kw)
+            res = self.model.solve_lexicographic(obj, solver, **kw)
+        else:
+            res = self.model.solve(obj, solver, **kw)
+        res.runtime += cut_s
+        return res
 
     def flows(self, res: Result, eps: float = 1e-6) -> dict:
         """Fluxo agregado por arco: (i, j, t) -> valor (somente > eps)."""

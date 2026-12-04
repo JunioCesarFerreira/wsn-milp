@@ -93,7 +93,7 @@ def run_case(model: str, instance_path: str | Path, params, *, solver: str = "hi
         **{k: v for k, v in res.summary().items()},
     }
     if model == "mobile":
-        summary.update({"T": mm.T, "n_slots": len(mm.slots)})
+        summary.update({"T": mm.T, "n_slots": len(mm.slots), **mm.cut_stats})
 
     if res.has_solution:
         sol = mm.extract(res)
